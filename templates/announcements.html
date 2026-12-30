@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ประกาศและข่าวสารสหกรณ์ — CoopBank</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body data-page="announcements">
+  <a class="skip-link" href="#main-content">ข้ามไปยังเนื้อหาหลัก</a>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar" aria-label="เมนูหลัก"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main id="main-content" class="page-container">
+        <div class="page-header">
+          <div>
+            <h1>ประกาศและข่าวสารสหกรณ์</h1>
+            <p class="page-subtitle">ติดตามประกาศจ่ายปันผล ข่าวสารนโยบายสินเชื่อ และแจ้งเตือนสำคัญจากคณะกรรมการสหกรณ์</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-new-announcement" hidden>+ สร้างประกาศใหม่</button>
+          </div>
+        </div>
+
+        <div class="chip-row" id="ann-category-filter" style="margin-bottom:18px;">
+          <button type="button" class="chip-btn active" data-cat="">ทั้งหมด</button>
+          <button type="button" class="chip-btn" data-cat="ประกาศทั่วไป">ประกาศทั่วไป</button>
+          <button type="button" class="chip-btn" data-cat="ปันผล/ดอกเบี้ย">ปันผล/ดอกเบี้ย</button>
+          <button type="button" class="chip-btn" data-cat="โปรโมชันสินเชื่อ">โปรโมชันสินเชื่อ</button>
+          <button type="button" class="chip-btn" data-cat="แจ้งปิดปรับปรุง">แจ้งปิดปรับปรุง</button>
+        </div>
+
+        <div class="ann-grid" id="ann-grid">
+          <div class="panel"><div class="panel-body"><div class="skeleton-line"></div></div></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Admin Create Announcement Modal -->
+  <div class="modal-backdrop" id="ann-modal" role="dialog" aria-modal="true" aria-labelledby="ann-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title" id="ann-modal-title">สร้างประกาศใหม่ (Admin)</h2>
+        <button type="button" class="btn-icon" data-close-modal="ann-modal" aria-label="ปิด">✕</button>
+      </div>
+      <form id="form-announcement" novalidate>
+        <div class="modal-body form-stack">
+          <div class="field">
+            <label for="ann-title">หัวข้อประกาศ</label>
+            <input id="ann-title" type="text" maxlength="255" required aria-describedby="ann-title-error" />
+            <p class="field-error" id="ann-title-error"></p>
+          </div>
+          <div class="field">
+            <label for="ann-category">หมวดหมู่</label>
+            <select id="ann-category">
+              <option value="ประกาศทั่วไป">ประกาศทั่วไป</option>
+              <option value="ปันผล/ดอกเบี้ย">ปันผล/ดอกเบี้ย</option>
+              <option value="โปรโมชันสินเชื่อ">โปรโมชันสินเชื่อ</option>
+              <option value="แจ้งปิดปรับปรุง">แจ้งปิดปรับปรุง</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ann-content">รายละเอียดประกาศ</label>
+            <textarea id="ann-content" required aria-describedby="ann-content-error"></textarea>
+            <p class="field-error" id="ann-content-error"></p>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="ann-pinned" />
+            <span>ปักหมุดประกาศนี้ไว้ด้านบนสุด</span>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-close-modal="ann-modal">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btn-save-ann">เผยแพร่ประกาศ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/js/core.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

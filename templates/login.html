@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>เข้าสู่ระบบ — CoopBank สหกรณ์ออมทรัพย์</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body data-page="login">
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div class="auth-shell">
+    <section class="auth-showcase" aria-label="จุดเด่นของระบบ CoopBank">
+      <div class="auth-orb orb-1" aria-hidden="true"></div>
+      <div class="auth-orb orb-2" aria-hidden="true"></div>
+
+      <div class="auth-showcase-inner">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>
+          </span>
+          <div>
+            <div style="font-size:1.25rem;font-weight:700;">CoopBank</div>
+            <div style="font-size:0.82rem;color:#94a3b8;">ระบบบริหารสหกรณ์ออมทรัพย์ยุคใหม่</div>
+          </div>
+        </div>
+
+        <h1 class="auth-headline">บริหารทุนเรือนหุ้น เงินฝาก และสินเชื่อสหกรณ์อย่างแม่นยำในที่เดียว</h1>
+        <p class="auth-lead">
+          รองรับการแบ่งสิทธิ์ใช้งานเต็มรูปแบบ (Admin / Staff / Member) พร้อมพอร์ทัลสมาชิกออนไลน์ กราฟวิเคราะห์ ใบเสร็จอิเล็กทรอนิกส์ และเครื่องคำนวณผลตอบแทนแบบเรียลไทม์
+        </p>
+
+        <div class="feature-pills">
+          <div class="feature-pill">
+            <strong>RBAC แยกสิทธิ์ชัดเจน</strong>
+            <span>ผู้บริหาร เจ้าหน้าที่เคาน์เตอร์ และพอร์ทัลสมาชิก</span>
+          </div>
+          <div class="feature-pill">
+            <strong>วงเงินกู้ 90% อัตโนมัติ</strong>
+            <span>คำนวณสิทธิ์กู้และจำลองยอดคงเหลือก่อนยืนยัน</span>
+          </div>
+          <div class="feature-pill">
+            <strong>E-Receipt &amp; Passbook</strong>
+            <span>ออกสลิปและพิมพ์สมุดคู่ฝากดิจิทัลได้ทุกธุรกรรม</span>
+          </div>
+          <div class="feature-pill">
+            <strong>SQLite &amp; PostgreSQL</strong>
+            <span>ปลอดภัยด้วย PBKDF2 + HttpOnly Cookie</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:0.8rem;color:#94a3b8;">
+        <span>CoopBank Digital Cooperative Platform • Python OOP Engine</span>
+        <a href="/guide" style="color:#cbd5e1;text-decoration:underline;text-underline-offset:3px;" title="เข้าสู่ระบบเพื่อเปิดคู่มือเริ่มต้นใช้งานฉบับเต็ม">คู่มือเริ่มต้นใช้งาน</a>
+      </div>
+    </section>
+
+    <main class="auth-form-pane">
+      <div class="auth-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;">
+          <div class="tabs-bar" role="tablist" aria-label="เลือกโหมดเข้าสู่ระบบ">
+            <button type="button" class="tab-btn active" id="tab-login" role="tab" aria-selected="true">เข้าสู่ระบบ</button>
+            <button type="button" class="tab-btn" id="tab-signup" role="tab" aria-selected="false">สมัครสมาชิกออนไลน์</button>
+          </div>
+          <button type="button" class="icon-action" id="btn-theme-toggle" aria-label="สลับโหมดสี"></button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="form-login" class="form-stack" novalidate>
+          <div>
+            <h2 style="font-size:1.3rem;font-weight:700;">ยินดีต้อนรับกลับมา</h2>
+            <p class="field-hint" style="margin-top:2px;">กรอกชื่อผู้ใช้และรหัสผ่าน หรือเลือกบัญชีทดลองด้านล่าง</p>
+          </div>
+
+          <div class="field">
+            <label for="login-username">ชื่อผู้ใช้ / รหัสสมาชิก</label>
+            <input id="login-username" type="text" placeholder="เช่น admin, staff หรือ M001" autocomplete="username" required aria-describedby="login-username-error" />
+            <p class="field-error" id="login-username-error"></p>
+          </div>
+
+          <div class="field">
+            <label for="login-password">รหัสผ่าน</label>
+            <input id="login-password" type="password" placeholder="กรอกรหัสผ่าน" autocomplete="current-password" required aria-describedby="login-password-error" />
+            <p class="field-error" id="login-password-error"></p>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-full" id="btn-login-submit">เข้าสู่ระบบ</button>
+
+          <div style="padding-top:14px;border-top:1px solid var(--border);">
+            <div style="font-size:0.8rem;font-weight:700;color:var(--ink-muted);">บัญชีทดลองใช้งานด่วน (คลิกเพื่อกรอกอัตโนมัติ)</div>
+            <div class="demo-grid">
+              <button type="button" class="demo-card" data-demo-user="admin" data-demo-pass="admin123">
+                <span class="demo-role">Admin</span>
+                <span class="demo-cred">admin / admin123</span>
+              </button>
+              <button type="button" class="demo-card" data-demo-user="staff" data-demo-pass="staff123">
+                <span class="demo-role">Staff</span>
+                <span class="demo-cred">staff / staff123</span>
+              </button>
+              <button type="button" class="demo-card" data-demo-user="M001" data-demo-pass="member123">
+                <span class="demo-role">Member</span>
+                <span class="demo-cred">M001 / member123</span>
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Self-Registration Form -->
+        <form id="form-signup" class="form-stack" hidden novalidate>
+          <div>
+            <h2 style="font-size:1.3rem;font-weight:700;">เปิดบัญชีสมาชิกใหม่</h2>
+            <p class="field-hint" style="margin-top:2px;">สร้างทะเบียนสมาชิกพร้อมบัญชีเข้าสู่พอร์ทัลส่วนตัวทันที</p>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="su-id">รหัสสมาชิก</label>
+              <input id="su-id" type="text" placeholder="เช่น M004" maxlength="64" required aria-describedby="su-id-error" />
+              <p class="field-error" id="su-id-error"></p>
+            </div>
+            <div class="field">
+              <label for="su-username">ชื่อผู้ใช้สำหรับล็อกอิน</label>
+              <input id="su-username" type="text" placeholder="เช่น somchai" maxlength="64" required aria-describedby="su-username-error" />
+              <p class="field-error" id="su-username-error"></p>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="su-name">ชื่อ-นามสกุล</label>
+            <input id="su-name" type="text" placeholder="เช่น สมชาย ใจดี" maxlength="255" required aria-describedby="su-name-error" />
+            <p class="field-error" id="su-name-error"></p>
+          </div>
+
+          <div class="field">
+            <label for="su-password">ตั้งรหัสผ่าน (อย่างน้อย 4 ตัวอักษร)</label>
+            <input id="su-password" type="password" placeholder="••••••••" minlength="4" required aria-describedby="su-password-error" />
+            <p class="field-error" id="su-password-error"></p>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="su-share">หุ้นเริ่มต้น (บาท)</label>
+              <input id="su-share" type="number" step="0.01" min="0" value="0" />
+            </div>
+            <div class="field">
+              <label for="su-savings">เงินฝากเริ่มต้น (บาท)</label>
+              <input id="su-savings" type="number" step="0.01" min="0" value="0" />
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-emerald btn-full" id="btn-signup-submit">สมัครสมาชิกและเข้าสู่พอร์ทัล</button>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/js/core.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

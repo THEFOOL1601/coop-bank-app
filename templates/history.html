@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ประวัติธุรกรรม — CoopBank</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body data-page="history">
+  <a class="skip-link" href="#main-content">ข้ามไปยังเนื้อหาหลัก</a>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar" aria-label="เมนูหลัก"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main id="main-content" class="page-container">
+        <div class="page-header">
+          <div>
+            <h1>สมุดรายวันและประวัติธุรกรรม</h1>
+            <p class="page-subtitle">ตรวจสอบรายการย้อนหลังทั้งหมด คลิกที่รายการเพื่อดูใบเสร็จ E-Receipt หรือส่งออก CSV</p>
+          </div>
+          <div class="header-actions">
+            <a class="btn btn-secondary btn-sm" id="btn-export-history" href="/api/export/transactions.csv">ส่งออก CSV</a>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-print-history">พิมพ์รายงาน</button>
+          </div>
+        </div>
+
+        <div id="page-error" class="error-banner" role="alert">
+          <span id="page-error-text">ไม่สามารถโหลดประวัติธุรกรรมได้</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-retry-load">ลองใหม่</button>
+        </div>
+
+        <section class="panel stagger-item" style="--stagger:0">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <h2 class="panel-title">รายการธุรกรรมทั้งหมด</h2>
+              <span class="count-pill" id="history-count-pill">0 รายการ</span>
+            </div>
+            <div class="toolbar">
+              <label class="sr-only" for="filter-action">กรองประเภทรายการ</label>
+              <select id="filter-action">
+                <option value="">ทุกประเภท</option>
+                <option value="สมัครสมาชิก">สมัครสมาชิก</option>
+                <option value="ซื้อหุ้น">ซื้อหุ้น</option>
+                <option value="ฝากเงิน">ฝากเงิน</option>
+                <option value="ถอนเงิน">ถอนเงิน</option>
+                <option value="โอนเงิน">โอนเงิน</option>
+                <option value="กู้เงิน">กู้เงิน</option>
+                <option value="คืนหนี้">คืนหนี้</option>
+                <option value="ปันผล/ดอกเบี้ย">ปันผล/ดอกเบี้ย</option>
+                <option value="แก้ไขข้อมูล">แก้ไขข้อมูล</option>
+                <option value="ปิดบัญชีสมาชิก">ปิดบัญชีสมาชิก</option>
+              </select>
+              <label class="sr-only" for="filter-search">ค้นหารายการ</label>
+              <input id="filter-search" type="search" placeholder="ค้นหารหัส ชื่อ หรือรายละเอียด..." />
+              <label class="sr-only" for="filter-limit">จำนวนที่แสดง</label>
+              <select id="filter-limit" style="min-width:115px;">
+                <option value="50">50 รายการ</option>
+                <option value="100" selected>100 รายการ</option>
+                <option value="250">250 รายการ</option>
+                <option value="500">500 รายการ</option>
+              </select>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-filters">ล้างตัวกรอง</button>
+            </div>
+          </div>
+
+          <div class="ledger-summary-bar">
+            <span>แสดงผล <strong id="history-shown-num">0</strong> รายการตามเงื่อนไขที่เลือก</span>
+            <span>มูลค่ารวมของรายการที่แสดง: <strong id="history-total-vol">0.00 ฿</strong></span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>รหัสรายการ</th>
+                  <th>วัน-เวลา</th>
+                  <th>ประเภท</th>
+                  <th class="num">จำนวนเงิน (฿)</th>
+                  <th>รายละเอียด</th>
+                  <th>สลิป</th>
+                </tr>
+              </thead>
+              <tbody id="history-tbody">
+                <tr><td colspan="6"><div class="skeleton-line"></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/js/core.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

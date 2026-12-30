@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>สมัครสมาชิก — CoopBank</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body data-page="register">
+  <a class="skip-link" href="#main-content">ข้ามไปยังเนื้อหาหลัก</a>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar" aria-label="เมนูหลัก"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main id="main-content" class="page-container">
+        <div class="page-header">
+          <div>
+            <h1>สมัครสมาชิกใหม่</h1>
+            <p class="page-subtitle">เปิดบัญชีทะเบียนสมาชิกใหม่พร้อมกำหนดทุนเรือนหุ้นและยอดเงินฝากออมทรัพย์เริ่มต้น</p>
+          </div>
+          <div class="header-actions">
+            <a class="btn btn-secondary btn-sm" href="/">กลับหน้าภาพรวม</a>
+          </div>
+        </div>
+
+        <div class="split-layout">
+          <section class="panel stagger-item" style="--stagger:0">
+            <div class="panel-header">
+              <h2 class="panel-title">ข้อมูลทะเบียนสมาชิก</h2>
+            </div>
+            <div class="panel-body">
+              <form id="form-register" class="form-stack" novalidate>
+                <div class="field">
+                  <div class="field-label-row">
+                    <label for="reg-id">รหัสสมาชิก</label>
+                    <span class="field-hint">ต้องไม่ซ้ำกับรหัสเดิมในระบบ</span>
+                  </div>
+                  <input id="reg-id" type="text" placeholder="เช่น M004" maxlength="64" autocomplete="off" required aria-describedby="reg-id-error" />
+                  <p class="field-error" id="reg-id-error"></p>
+                </div>
+
+                <div class="field">
+                  <label for="reg-name">ชื่อ-นามสกุล</label>
+                  <input id="reg-name" type="text" placeholder="เช่น สมชาย ใจดี" maxlength="255" autocomplete="name" required aria-describedby="reg-name-error" />
+                  <p class="field-error" id="reg-name-error"></p>
+                </div>
+
+                <div class="form-row">
+                  <div class="field">
+                    <label for="reg-share">ทุนเรือนหุ้นเริ่มต้น</label>
+                    <div class="input-affix">
+                      <input id="reg-share" type="number" step="0.01" min="0" value="0" required aria-describedby="reg-share-error" />
+                      <span class="affix-suffix">บาท</span>
+                    </div>
+                    <div class="chip-row" data-target="reg-share">
+                      <button type="button" class="chip-btn" data-val="0">0</button>
+                      <button type="button" class="chip-btn" data-val="1000">1,000</button>
+                      <button type="button" class="chip-btn" data-val="5000">5,000</button>
+                      <button type="button" class="chip-btn" data-val="10000">10,000</button>
+                    </div>
+                    <p class="field-error" id="reg-share-error"></p>
+                  </div>
+
+                  <div class="field">
+                    <label for="reg-savings">เงินฝากเริ่มต้น</label>
+                    <div class="input-affix">
+                      <input id="reg-savings" type="number" step="0.01" min="0" value="0" required aria-describedby="reg-savings-error" />
+                      <span class="affix-suffix">บาท</span>
+                    </div>
+                    <div class="chip-row" data-target="reg-savings">
+                      <button type="button" class="chip-btn" data-val="0">0</button>
+                      <button type="button" class="chip-btn" data-val="500">500</button>
+                      <button type="button" class="chip-btn" data-val="2000">2,000</button>
+                      <button type="button" class="chip-btn" data-val="5000">5,000</button>
+                    </div>
+                    <p class="field-error" id="reg-savings-error"></p>
+                  </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full" id="btn-register-submit">บันทึกสมัครสมาชิก</button>
+              </form>
+
+              <div id="register-success-box" class="result-box" role="status"></div>
+            </div>
+          </section>
+
+          <aside class="panel stagger-item" style="--stagger:1" aria-labelledby="preview-reg-heading">
+            <div class="panel-header">
+              <h2 class="panel-title" id="preview-reg-heading">สรุปบัญชีก่อนเปิดทะเบียน</h2>
+            </div>
+            <div class="panel-body form-stack">
+              <div class="summary-kv">
+                <div class="kv-box"><div class="kv-label">รหัสสมาชิก</div><div class="kv-value" id="reg-prev-id">—</div></div>
+                <div class="kv-box"><div class="kv-label">ชื่อบัญชี</div><div class="kv-value" id="reg-prev-name">—</div></div>
+                <div class="kv-box"><div class="kv-label">ยอดรวมแรกเข้า</div><div class="kv-value amount-positive" id="reg-prev-total">0.00 ฿</div></div>
+                <div class="kv-box"><div class="kv-label">สิทธิ์วงเงินกู้เริ่มต้น (90%)</div><div class="kv-value" id="reg-prev-loan-cap">0.00 ฿</div></div>
+              </div>
+              <div class="rule-callout">
+                <div><strong>เกณฑ์การเปิดบัญชีสมาชิก</strong><br />รหัสสมาชิกต้องไม่ซ้ำกับบัญชีเดิม ทุนเรือนหุ้นและเงินฝากเริ่มต้นต้องไม่ติดลบ สมาชิกสามารถยื่นกู้ได้สูงสุด 90% ของมูลค่าหุ้นที่ถืออยู่</div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/js/core.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

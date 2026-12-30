@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>พอร์ทัลสมาชิก — CoopBank</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body data-page="portal">
+  <a class="skip-link" href="#main-content">ข้ามไปยังเนื้อหาหลัก</a>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar" aria-label="เมนูหลัก"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main id="main-content" class="page-container">
+        <div class="page-header">
+          <div>
+            <h1 id="portal-greeting">สวัสดีสมาชิก CoopBank</h1>
+            <p class="page-subtitle" id="portal-subtitle">ตรวจสอบยอดหุ้น เงินฝาก วงเงินกู้ 90% ทำธุรกรรมส่วนตัว และพิมพ์สมุดคู่ฝากดิจิทัล</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-portal-passbook">สมุดคู่ฝาก / พิมพ์ Statement</button>
+            <a class="btn btn-secondary btn-sm" href="/api/export/transactions.csv">ส่งออก CSV ส่วนตัว</a>
+            <a class="btn btn-primary btn-sm" href="/calculator">จำลองสินเชื่อ &amp; ปันผล</a>
+          </div>
+        </div>
+
+        <div id="portal-unlinked" class="panel" hidden>
+          <div class="panel-body empty-state">
+            <div class="empty-state-title">บัญชีนี้ยังไม่ได้เชื่อมโยงกับรหัสสมาชิก</div>
+            <p class="empty-state-desc">กรุณาให้ผู้ดูแลระบบเชื่อมโยง Member ID ในหน้าจัดการผู้ใช้งาน (RBAC)</p>
+          </div>
+        </div>
+
+        <div id="portal-content">
+          <!-- 4 Vibrant Personal Balance Cards -->
+          <section class="kpi-grid" aria-label="สรุปบัญชีส่วนตัว">
+            <article class="kpi-card grad-violet stagger-item" style="--stagger:0">
+              <div class="kpi-top"><span class="kpi-label">ทุนเรือนหุ้นของฉัน</span><span class="badge" style="background:rgba(255,255,255,0.2);color:#fff;" id="p-member-id">—</span></div>
+              <div class="kpi-value" id="p-share">0.00 ฿</div>
+              <div class="kpi-meta">สิทธิ์วงเงินกู้ 90% ของหุ้น</div>
+            </article>
+            <article class="kpi-card grad-emerald stagger-item" style="--stagger:1">
+              <div class="kpi-top"><span class="kpi-label">เงินฝากออมทรัพย์</span></div>
+              <div class="kpi-value" id="p-savings">0.00 ฿</div>
+              <div class="kpi-meta">ยอดพร้อมใช้สำหรับถอนและโอน</div>
+            </article>
+            <article class="kpi-card grad-amber stagger-item" style="--stagger:2">
+              <div class="kpi-top"><span class="kpi-label">ยอดหนี้คงค้าง</span></div>
+              <div class="kpi-value" id="p-loan">0.00 ฿</div>
+              <div class="kpi-meta" id="p-loan-meta">กู้เพิ่มได้สูงสุด 0.00 ฿</div>
+            </article>
+            <article class="kpi-card grad-indigo stagger-item" style="--stagger:3">
+              <div class="kpi-top"><span class="kpi-label">มูลค่าสุทธิของบัญชี</span></div>
+              <div class="kpi-value" id="p-equity">0.00 ฿</div>
+              <div class="kpi-meta">(หุ้น + เงินฝาก) หักหนี้คงค้าง</div>
+            </article>
+          </section>
+
+          <div class="split-layout">
+            <!-- Left: Self-Service Operations -->
+            <section class="panel stagger-item" style="--stagger:2">
+              <div class="panel-header">
+                <h2 class="panel-title">ทำธุรกรรมด้วยตนเอง</h2>
+                <div class="tabs-bar" role="tablist">
+                  <button type="button" class="tab-btn active" id="ptab-ops" role="tab" aria-selected="true">ฝาก/ถอน/กู้/หุ้น</button>
+                  <button type="button" class="tab-btn" id="ptab-transfer" role="tab" aria-selected="false">โอนให้สมาชิกอื่น</button>
+                </div>
+              </div>
+              <div class="panel-body">
+                <!-- Self Actions Form -->
+                <form id="form-portal-action" class="form-stack" novalidate>
+                  <div class="field">
+                    <span class="field-label">เลือกประเภทรายการ</span>
+                    <div class="action-group" id="portal-actions" role="radiogroup">
+                      <button type="button" class="action-option" role="radio" aria-checked="true" data-action="deposit">ฝากเงิน</button>
+                      <button type="button" class="action-option" role="radio" aria-checked="false" data-action="withdraw">ถอนเงิน</button>
+                      <button type="button" class="action-option" role="radio" aria-checked="false" data-action="buy-share">ซื้อหุ้น</button>
+                      <button type="button" class="action-option" role="radio" aria-checked="false" data-action="loan">กู้เงิน</button>
+                      <button type="button" class="action-option" role="radio" aria-checked="false" data-action="pay-loan">คืนหนี้</button>
+                    </div>
+                  </div>
+                  <div class="rule-callout" id="portal-rule-callout">
+                    <span id="portal-rule-text">นำเงินเข้าบัญชีออมทรัพย์ของตนเองทันที</span>
+                  </div>
+                  <div class="field">
+                    <div class="field-label-row">
+                      <label for="portal-amt">จำนวนเงิน</label>
+                      <span class="field-hint" id="portal-amt-hint">ต้องมากกว่า 0.00 บาท</span>
+                    </div>
+                    <div class="input-affix">
+                      <input id="portal-amt" type="number" step="0.01" min="0.01" placeholder="0.00" required aria-describedby="portal-amt-error" />
+                      <span class="affix-suffix">บาท</span>
+                    </div>
+                    <div class="chip-row" id="portal-amt-chips">
+                      <button type="button" class="chip-btn" data-val="100">100</button>
+                      <button type="button" class="chip-btn" data-val="500">500</button>
+                      <button type="button" class="chip-btn" data-val="1000">1,000</button>
+                      <button type="button" class="chip-btn" id="btn-portal-max" hidden>สูงสุดที่ทำได้</button>
+                    </div>
+                    <p class="field-error" id="portal-amt-error"></p>
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-full" id="btn-portal-submit">ยืนยันฝากเงิน</button>
+                </form>
+
+                <!-- Self Transfer Form -->
+                <form id="form-portal-transfer" class="form-stack" hidden novalidate>
+                  <div class="field">
+                    <label for="portal-to">โอนไปยังสมาชิกหมายเลข</label>
+                    <select id="portal-to" required aria-describedby="portal-to-error"></select>
+                    <p class="field-error" id="portal-to-error"></p>
+                  </div>
+                  <div class="field">
+                    <div class="field-label-row">
+                      <label for="portal-tr-amt">จำนวนเงินที่โอน</label>
+                      <span class="field-hint" id="portal-tr-hint">ยอดพร้อมโอน: 0.00 ฿</span>
+                    </div>
+                    <div class="input-affix">
+                      <input id="portal-tr-amt" type="number" step="0.01" min="0.01" placeholder="0.00" required aria-describedby="portal-tr-amt-error" />
+                      <span class="affix-suffix">บาท</span>
+                    </div>
+                    <p class="field-error" id="portal-tr-amt-error"></p>
+                  </div>
+                  <button type="submit" class="btn btn-emerald btn-full" id="btn-portal-tr-submit">ยืนยันโอนเงินทันที</button>
+                </form>
+              </div>
+            </section>
+
+            <!-- Right: Animated 90% Loan Gauge + Announcements -->
+            <div class="form-stack">
+              <section class="panel stagger-item" style="--stagger:3">
+                <div class="panel-header">
+                  <h2 class="panel-title">เกจสิทธิ์วงเงินกู้ส่วนตัว</h2>
+                  <span class="count-pill">เพดาน 90%</span>
+                </div>
+                <div class="panel-body" id="portal-loan-gauge"></div>
+              </section>
+
+              <section class="panel stagger-item" style="--stagger:4">
+                <div class="panel-header">
+                  <h2 class="panel-title">ประกาศจากสหกรณ์</h2>
+                  <a class="btn btn-ghost btn-sm" href="/announcements">ดูทั้งหมด</a>
+                </div>
+                <ul class="feed-list" id="portal-ann-list"></ul>
+              </section>
+            </div>
+          </div>
+
+          <!-- Personal Digital Passbook -->
+          <section class="panel stagger-item" style="--stagger:4;margin-top:20px;">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <h2 class="panel-title">สมุดคู่ฝากดิจิทัล (รายการส่วนตัว)</h2>
+                <span class="count-pill" id="portal-tx-count">0 รายการ</span>
+              </div>
+              <span class="field-hint">คลิกที่รายการเพื่อเปิดใบเสร็จ E-Receipt</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>รหัส</th>
+                    <th>วัน-เวลา</th>
+                    <th>ประเภท</th>
+                    <th class="num">จำนวนเงิน (฿)</th>
+                    <th>รายละเอียด</th>
+                    <th>ใบเสร็จ</th>
+                  </tr>
+                </thead>
+                <tbody id="portal-tx-tbody">
+                  <tr><td colspan="6"><div class="skeleton-line"></div></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/js/core.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

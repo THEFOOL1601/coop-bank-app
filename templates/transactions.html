@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ทำธุรกรรม — CoopBank</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body data-page="transactions">
+  <a class="skip-link" href="#main-content">ข้ามไปยังเนื้อหาหลัก</a>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar" aria-label="เมนูหลัก"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main id="main-content" class="page-container">
+        <div class="page-header">
+          <div>
+            <h1>เคาน์เตอร์ทำธุรกรรมรายบุคคล</h1>
+            <p class="page-subtitle">ซื้อหุ้น ฝากเงิน ถอนเงิน ยื่นกู้ (สูงสุด 90% ของหุ้นหักหนี้เดิม) และชำระคืนหนี้ พร้อมจำลองยอดหลังทำรายการทันที</p>
+          </div>
+          <div class="header-actions">
+            <a class="btn btn-secondary btn-sm" href="/transfer">ไปหน้าโอนเงิน</a>
+          </div>
+        </div>
+
+        <div id="page-error" class="error-banner" role="alert">
+          <span id="page-error-text">ไม่สามารถโหลดข้อมูลสมาชิกได้</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-retry-load">ลองใหม่</button>
+        </div>
+
+        <div class="split-layout">
+          <section class="panel stagger-item" style="--stagger:0">
+            <div class="panel-header">
+              <h2 class="panel-title">คำสั่งทำรายการ</h2>
+            </div>
+            <div class="panel-body">
+              <form id="form-tx" class="form-stack" novalidate>
+                <div class="field">
+                  <label for="tx-member">บัญชีสมาชิก</label>
+                  <select id="tx-member" required aria-describedby="tx-member-error"></select>
+                  <p class="field-error" id="tx-member-error"></p>
+                </div>
+
+                <div class="field">
+                  <span class="field-label" id="tx-action-label">ประเภทรายการ</span>
+                  <div class="action-group" id="tx-actions" role="radiogroup" aria-labelledby="tx-action-label">
+                    <button type="button" class="action-option" role="radio" aria-checked="true" data-action="buy-share">ซื้อหุ้น</button>
+                    <button type="button" class="action-option" role="radio" aria-checked="false" data-action="deposit">ฝากเงิน</button>
+                    <button type="button" class="action-option" role="radio" aria-checked="false" data-action="withdraw">ถอนเงิน</button>
+                    <button type="button" class="action-option" role="radio" aria-checked="false" data-action="loan">กู้เงิน</button>
+                    <button type="button" class="action-option" role="radio" aria-checked="false" data-action="pay-loan">คืนหนี้</button>
+                  </div>
+                </div>
+
+                <div id="tx-rule-note" class="rule-callout">
+                  <span id="tx-rule-text">ซื้อหุ้นเพิ่มเพื่อสะสมทุนเรือนหุ้นและเพิ่มสิทธิ์วงเงินกู้</span>
+                </div>
+
+                <div class="field">
+                  <div class="field-label-row">
+                    <label for="tx-amount">จำนวนเงิน</label>
+                    <span class="field-hint" id="tx-limit-hint">ต้องมากกว่า 0.00 บาท</span>
+                  </div>
+                  <div class="input-affix">
+                    <input id="tx-amount" type="number" step="0.01" min="0.01" placeholder="0.00" required aria-describedby="tx-amount-error" />
+                    <span class="affix-suffix">บาท</span>
+                  </div>
+                  <div class="chip-row" id="tx-amount-chips">
+                    <button type="button" class="chip-btn" data-val="100">100</button>
+                    <button type="button" class="chip-btn" data-val="500">500</button>
+                    <button type="button" class="chip-btn" data-val="1000">1,000</button>
+                    <button type="button" class="chip-btn" data-val="5000">5,000</button>
+                    <button type="button" class="chip-btn" id="btn-tx-max" hidden>สูงสุดที่ทำได้</button>
+                  </div>
+                  <p class="field-error" id="tx-amount-error"></p>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full" id="btn-tx-submit">ยืนยันซื้อหุ้น</button>
+              </form>
+            </div>
+          </section>
+
+          <aside class="panel stagger-item" style="--stagger:1" aria-labelledby="tx-position-heading">
+            <div class="panel-header">
+              <h2 class="panel-title" id="tx-position-heading">สถานะบัญชีและยอดจำลอง</h2>
+              <span class="count-pill" id="prev-id-badge">—</span>
+            </div>
+            <div class="panel-body">
+              <div id="tx-empty-member" class="empty-state" hidden>
+                <div class="empty-state-title">ยังไม่มีสมาชิกในระบบ</div>
+                <p class="empty-state-desc">สมัครสมาชิกอย่างน้อย 1 บัญชีก่อนทำรายการ</p>
+                <a class="btn btn-primary btn-sm" href="/register">สมัครสมาชิกใหม่</a>
+              </div>
+
+              <div id="tx-preview">
+                <div style="margin-bottom:12px;font-weight:700;font-size:1rem;" id="prev-name">—</div>
+                <div class="summary-kv">
+                  <div class="kv-box"><div class="kv-label">ทุนเรือนหุ้น</div><div class="kv-value" id="prev-share">0.00 ฿</div></div>
+                  <div class="kv-box"><div class="kv-label">เงินฝากออมทรัพย์</div><div class="kv-value amount-positive" id="prev-savings">0.00 ฿</div></div>
+                  <div class="kv-box"><div class="kv-label">ยอดหนี้คงเหลือ</div><div class="kv-value amount-amber" id="prev-loan">0.00 ฿</div></div>
+                  <div class="kv-box"><div class="kv-label">กู้เพิ่มได้สูงสุด</div><div class="kv-value" id="prev-limit">0.00 ฿</div></div>
+                </div>
+
+                <div class="sim-divider"></div>
+                <div style="font-size:0.84rem;font-weight:700;color:var(--ink-secondary);margin-bottom:6px;">ประมาณการหลังทำรายการ</div>
+                <div class="sim-row"><span class="sim-label">หุ้นคงเหลือใหม่</span><span class="sim-val" id="sim-share">0.00 ฿</span></div>
+                <div class="sim-row"><span class="sim-label">เงินฝากคงเหลือใหม่</span><span class="sim-val" id="sim-savings">0.00 ฿</span></div>
+                <div class="sim-row"><span class="sim-label">ยอดหนี้คงเหลือใหม่</span><span class="sim-val" id="sim-loan">0.00 ฿</span></div>
+                <div class="sim-row"><span class="sim-label">กู้เพิ่มได้ใหม่</span><span class="sim-val" id="sim-limit">0.00 ฿</span></div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/js/core.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>จัดการผู้ใช้งานและสิทธิ์ (RBAC) — CoopBank</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body data-page="admin-users">
+  <a class="skip-link" href="#main-content">ข้ามไปยังเนื้อหาหลัก</a>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar" aria-label="เมนูหลัก"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main id="main-content" class="page-container">
+        <div class="page-header">
+          <div>
+            <h1>จัดการผู้ใช้งานและสิทธิ์การเข้าถึง (RBAC)</h1>
+            <p class="page-subtitle">สร้างบัญชี กำหนดบทบาท Admin / Staff / Member เชื่อมโยงรหัสสมาชิก รีเซ็ตรหัสผ่าน และควบคุมสถานะการใช้งาน</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-new-user">+ เพิ่มผู้ใช้งานใหม่</button>
+          </div>
+        </div>
+
+        <section class="panel stagger-item" style="--stagger:0">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <h2 class="panel-title">รายชื่อบัญชีผู้ใช้งานทั้งหมด</h2>
+              <span class="count-pill" id="users-count-pill">0 บัญชี</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ชื่อผู้ใช้</th>
+                  <th>ชื่อ-นามสกุล</th>
+                  <th>บทบาท</th>
+                  <th>เชื่อมรหัสสมาชิก</th>
+                  <th>สถานะ</th>
+                  <th>วันที่สร้าง</th>
+                  <th>จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="users-tbody">
+                <tr><td colspan="7"><div class="skeleton-line"></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel stagger-item" style="--stagger:1">
+          <div class="panel-header">
+            <h2 class="panel-title">ตารางสิทธิ์การเข้าถึงตามบทบาท (Permissions Matrix)</h2>
+            <span class="count-pill">Enforced on Backend API</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ฟีเจอร์ / เส้นทางระบบ</th>
+                  <th>Admin</th>
+                  <th>Staff / Teller</th>
+                  <th>Member</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>แดชบอร์ดภาพรวม กราฟ และทะเบียนสมาชิกทุกคน</td><td><span class="badge badge-positive">อนุญาต</span></td><td><span class="badge badge-positive">อนุญาต</span></td><td><span class="badge badge-danger">ไม่อนุญาต (403)</span></td></tr>
+                <tr><td>สมัครสมาชิกใหม่ / แก้ไขชื่อสมาชิก</td><td><span class="badge badge-positive">อนุญาต</span></td><td><span class="badge badge-positive">อนุญาต</span></td><td><span class="badge badge-danger">ไม่อนุญาต</span></td></tr>
+                <tr><td>ทำธุรกรรมเคาน์เตอร์ (ฝาก/ถอน/หุ้น/กู้/คืนหนี้/โอน)</td><td><span class="badge badge-positive">ทุกคน</span></td><td><span class="badge badge-positive">ทุกคน</span></td><td><span class="badge badge-indigo">เฉพาะบัญชีตนเอง</span></td></tr>
+                <tr><td>ปิดบัญชีและลบสมาชิก (เมื่อยอดเป็น 0.00)</td><td><span class="badge badge-positive">อนุญาต</span></td><td><span class="badge badge-danger">ไม่อนุญาต</span></td><td><span class="badge badge-danger">ไม่อนุญาต</span></td></tr>
+                <tr><td>จ่ายปันผลและดอกเบี้ยให้สมาชิกทั้งระบบ</td><td><span class="badge badge-positive">อนุญาต</span></td><td><span class="badge badge-danger">ไม่อนุญาต</span></td><td><span class="badge badge-danger">ไม่อนุญาต</span></td></tr>
+                <tr><td>จัดการผู้ใช้งาน ตั้งค่านโยบาย ประกาศ และสำรอง JSON</td><td><span class="badge badge-positive">อนุญาต</span></td><td><span class="badge badge-danger">ไม่อนุญาต</span></td><td><span class="badge badge-danger">ไม่อนุญาต</span></td></tr>
+                <tr><td>พอร์ทัลสมาชิก เครื่องคำนวณการเงิน และอ่านประกาศ</td><td><span class="badge badge-positive">อนุญาต</span></td><td><span class="badge badge-positive">อนุญาต</span></td><td><span class="badge badge-positive">อนุญาต</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Create / Edit User Modal -->
+  <div class="modal-backdrop" id="user-modal" role="dialog" aria-modal="true" aria-labelledby="user-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title" id="user-modal-title">เพิ่มผู้ใช้งานใหม่</h2>
+        <button type="button" class="btn-icon" data-close-modal="user-modal" aria-label="ปิด">✕</button>
+      </div>
+      <form id="form-user" novalidate>
+        <div class="modal-body form-stack">
+          <input type="hidden" id="u-id" />
+          <div class="field">
+            <label for="u-username">ชื่อผู้ใช้ (Username)</label>
+            <input id="u-username" type="text" maxlength="64" required aria-describedby="u-username-error" />
+            <p class="field-error" id="u-username-error"></p>
+          </div>
+          <div class="field">
+            <label for="u-fullname">ชื่อ-นามสกุล</label>
+            <input id="u-fullname" type="text" maxlength="255" required aria-describedby="u-fullname-error" />
+            <p class="field-error" id="u-fullname-error"></p>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="u-role">บทบาท (Role)</label>
+              <select id="u-role">
+                <option value="admin">Admin (ผู้ดูแลระบบ)</option>
+                <option value="staff">Staff (เจ้าหน้าที่)</option>
+                <option value="member">Member (สมาชิก)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="u-member-id">เชื่อมรหัสสมาชิก (สำหรับ Member)</label>
+              <select id="u-member-id"></select>
+            </div>
+          </div>
+          <div class="field">
+            <div class="field-label-row">
+              <label for="u-password" id="u-password-label">รหัสผ่าน</label>
+              <span class="field-hint" id="u-password-hint">อย่างน้อย 4 ตัวอักษร</span>
+            </div>
+            <input id="u-password" type="password" autocomplete="new-password" aria-describedby="u-password-error" />
+            <p class="field-error" id="u-password-error"></p>
+          </div>
+          <label class="checkbox-row" id="u-active-wrap">
+            <input type="checkbox" id="u-active" checked />
+            <span>เปิดใช้งานบัญชีนี้ (Active)</span>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-close-modal="user-modal">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btn-save-user">บันทึกผู้ใช้งาน</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/js/core.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

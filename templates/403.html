@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ไม่มีสิทธิ์เข้าถึง (403) — CoopBank</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body data-page="forbidden">
+  <main style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;">
+    <div class="auth-card" style="text-align:center;max-width:480px;">
+      <div style="width:64px;height:64px;margin:0 auto 16px;border-radius:18px;background:var(--danger-soft);color:var(--danger);display:flex;align-items:center;justify-content:center;">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </div>
+      <span class="badge badge-danger">403 Access Denied</span>
+      <h1 style="font-size:1.45rem;margin-top:12px;">บัญชีของคุณไม่มีสิทธิ์เข้าถึงหน้านี้</h1>
+      <p class="page-subtitle" style="margin:10px auto 22px;">
+        หน้านี้สงวนไว้สำหรับบทบาทที่ได้รับอนุญาตตามนโยบายความปลอดภัย (RBAC) ของสหกรณ์ กรุณากลับไปยังหน้าหลักตามสิทธิ์ของคุณ หรือสลับบัญชีผู้ใช้งาน
+      </p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <a class="btn btn-primary" id="btn-403-home" href="/portal">กลับสู่หน้าหลักของฉัน</a>
+        <a class="btn btn-secondary" href="/login">สลับบัญชีผู้ใช้</a>
+      </div>
+    </div>
+  </main>
+  <script src="/static/js/core.js"></script>
+  <script>
+    (async () => {
+      const me = await window.CoopCore.apiGet("/api/auth/me");
+      const btn = document.getElementById("btn-403-home");
+      if (me.ok && me.user && me.user.role !== "member") {
+        btn.href = "/";
+        btn.textContent = "กลับสู่แดชบอร์ดผู้บริหาร";
+      }
+    })();
+  </script>
+</body>
+</html>

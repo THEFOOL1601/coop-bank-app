@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>โอนเงินระหว่างบัญชี — CoopBank</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body data-page="transfer">
+  <a class="skip-link" href="#main-content">ข้ามไปยังเนื้อหาหลัก</a>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar" aria-label="เมนูหลัก"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main id="main-content" class="page-container">
+        <div class="page-header">
+          <div>
+            <h1>โอนเงินระหว่างสมาชิก</h1>
+            <p class="page-subtitle">โอนยอดเงินฝากออมทรัพย์ระหว่างบัญชีสมาชิกภายในสหกรณ์แบบเรียลไทม์ ไม่มีค่าธรรมเนียม</p>
+          </div>
+        </div>
+
+        <div id="page-error" class="error-banner" role="alert">
+          <span id="page-error-text">ไม่สามารถโหลดข้อมูลสมาชิกได้</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-retry-load">ลองใหม่</button>
+        </div>
+
+        <div class="split-layout">
+          <section class="panel stagger-item" style="--stagger:0">
+            <div class="panel-header">
+              <h2 class="panel-title">คำสั่งโอนเงิน</h2>
+            </div>
+            <div class="panel-body">
+              <form id="form-transfer" class="form-stack" novalidate>
+                <div class="field">
+                  <label for="tr-from">บัญชีผู้โอน (ต้นทาง)</label>
+                  <select id="tr-from" required aria-describedby="tr-from-error"></select>
+                  <p class="field-error" id="tr-from-error"></p>
+                </div>
+
+                <div class="swap-row">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-swap-accounts">สลับบัญชีต้นทาง-ปลายทาง</button>
+                </div>
+
+                <div class="field">
+                  <label for="tr-to">บัญชีผู้รับโอน (ปลายทาง)</label>
+                  <select id="tr-to" required aria-describedby="tr-to-error"></select>
+                  <p class="field-error" id="tr-to-error"></p>
+                </div>
+
+                <div class="field">
+                  <div class="field-label-row">
+                    <label for="tr-amount">จำนวนเงินที่โอน</label>
+                    <span class="field-hint" id="tr-avail-hint">ยอดเงินฝากที่ใช้โอนได้: —</span>
+                  </div>
+                  <div class="input-affix">
+                    <input id="tr-amount" type="number" step="0.01" min="0.01" placeholder="0.00" required aria-describedby="tr-amount-error" />
+                    <span class="affix-suffix">บาท</span>
+                  </div>
+                  <div class="chip-row" id="tr-amount-chips">
+                    <button type="button" class="chip-btn" data-val="100">100</button>
+                    <button type="button" class="chip-btn" data-val="500">500</button>
+                    <button type="button" class="chip-btn" data-val="1000">1,000</button>
+                    <button type="button" class="chip-btn" id="btn-tr-max">โอนทั้งหมด</button>
+                  </div>
+                  <p class="field-error" id="tr-amount-error"></p>
+                </div>
+
+                <button type="submit" class="btn btn-emerald btn-full" id="btn-tr-submit">ยืนยันการโอนเงิน</button>
+              </form>
+            </div>
+          </section>
+
+          <aside class="panel stagger-item" style="--stagger:1" aria-labelledby="tr-preview-heading">
+            <div class="panel-header">
+              <h2 class="panel-title" id="tr-preview-heading">สรุปรายการโอนก่อนยืนยัน</h2>
+            </div>
+            <div class="panel-body form-stack">
+              <div class="kv-box">
+                <div class="kv-label">ผู้โอน (ต้นทาง)</div>
+                <div class="kv-value" id="tr-prev-from-name">—</div>
+                <div class="sim-row" style="padding-bottom:0;margin-top:6px;"><span class="sim-label">ยอดปัจจุบัน</span><span class="sim-val" id="tr-prev-from-now">0.00 ฿</span></div>
+                <div class="sim-row" style="padding-bottom:0;"><span class="sim-label">ยอดคงเหลือหลังโอน</span><span class="sim-val" id="tr-prev-from-after">0.00 ฿</span></div>
+              </div>
+              <div class="kv-box">
+                <div class="kv-label">ผู้รับโอน (ปลายทาง)</div>
+                <div class="kv-value" id="tr-prev-to-name">—</div>
+                <div class="sim-row" style="padding-bottom:0;margin-top:6px;"><span class="sim-label">ยอดปัจจุบัน</span><span class="sim-val" id="tr-prev-to-now">0.00 ฿</span></div>
+                <div class="sim-row" style="padding-bottom:0;"><span class="sim-label">ยอดคงเหลือหลังรับโอน</span><span class="sim-val amount-positive" id="tr-prev-to-after">0.00 ฿</span></div>
+              </div>
+              <div id="tr-preview-warning" class="rule-callout warn" hidden>
+                <span id="tr-preview-warning-text"></span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/js/core.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ภาพรวมสหกรณ์ — CoopBank</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+</head>
+<body data-page="dashboard">
+  <a class="skip-link" href="#main-content">ข้ามไปยังเนื้อหาหลัก</a>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar" aria-label="เมนูหลัก"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main id="main-content" class="page-container">
+        <div class="page-header">
+          <div>
+            <h1>แดชบอร์ดภาพรวมสหกรณ์ออมทรัพย์</h1>
+            <p class="page-subtitle">ติดตามทุนเรือนหุ้น เงินฝาก สินเชื่อคงค้าง การวิเคราะห์พอร์ต และทะเบียนสมาชิกแบบเรียลไทม์</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-open-settings" hidden>ตั้งค่านโยบาย</button>
+            <a class="btn btn-secondary btn-sm" id="btn-backup-json" href="/api/export/backup.json" hidden>สำรอง JSON</a>
+            <a class="btn btn-secondary btn-sm" href="/api/export/members.csv">ส่งออก CSV</a>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-print-dashboard">พิมพ์รายงาน</button>
+            <a class="btn btn-primary btn-sm" href="/register">+ สมัครสมาชิกใหม่</a>
+          </div>
+        </div>
+
+        <div id="page-error" class="error-banner" role="alert">
+          <span id="page-error-text">ไม่สามารถโหลดข้อมูลจากเซิร์ฟเวอร์ได้</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-retry-load">ลองใหม่</button>
+        </div>
+
+        <!-- 4 Vibrant Gradient KPI Cards -->
+        <section class="kpi-grid" aria-label="ตัวชี้วัดหลักสหกรณ์">
+          <article class="kpi-card grad-indigo stagger-item" style="--stagger:0">
+            <div class="kpi-top">
+              <span class="kpi-label">สมาชิกทั้งหมด</span>
+              <span class="kpi-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+            </div>
+            <div class="kpi-value" id="kpi-count">0 คน</div>
+            <div class="kpi-meta" id="kpi-assets-meta">สินทรัพย์รวม 0.00 ฿</div>
+          </article>
+
+          <article class="kpi-card grad-violet stagger-item" style="--stagger:1">
+            <div class="kpi-top">
+              <span class="kpi-label">ทุนเรือนหุ้นรวม</span>
+              <span class="kpi-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></span>
+            </div>
+            <div class="kpi-value" id="kpi-share">0.00 ฿</div>
+            <div class="kpi-meta" id="kpi-share-meta">วงเงินกู้รวมคงเหลือ 0.00 ฿</div>
+          </article>
+
+          <article class="kpi-card grad-emerald stagger-item" style="--stagger:2">
+            <div class="kpi-top">
+              <span class="kpi-label">เงินฝากออมทรัพย์รวม</span>
+              <span class="kpi-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
+            </div>
+            <div class="kpi-value" id="kpi-savings">0.00 ฿</div>
+            <div class="kpi-meta">สภาพคล่องบัญชีออมทรัพย์รวม</div>
+          </article>
+
+          <article class="kpi-card grad-amber stagger-item" style="--stagger:3">
+            <div class="kpi-top">
+              <span class="kpi-label">ยอดหนี้คงค้างรวม</span>
+              <span class="kpi-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+            </div>
+            <div class="kpi-value" id="kpi-loan">0.00 ฿</div>
+            <div class="kpi-meta" id="kpi-loan-meta">การใช้วงเงินกู้ 0.0% ของเพดาน 90%</div>
+            <div class="kpi-progress" aria-hidden="true"><div class="kpi-progress-fill" id="kpi-util-fill"></div></div>
+          </article>
+        </section>
+
+        <!-- Quick Actions -->
+        <section class="quick-actions" aria-label="เมนูลัดการดำเนินงาน">
+          <a class="quick-action stagger-item" style="--stagger:1" href="/transactions">
+            <span class="qa-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
+            <span class="qa-text"><span class="qa-title">ฝาก / ถอน / กู้เงิน</span><span class="qa-desc">เคาน์เตอร์ทำรายการรายบุคคล</span></span>
+          </a>
+          <a class="quick-action stagger-item" style="--stagger:2" href="/transfer">
+            <span class="qa-icon sky" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></span>
+            <span class="qa-text"><span class="qa-title">โอนเงินระหว่างบัญชี</span><span class="qa-desc">โอนออมทรัพย์เรียลไทม์</span></span>
+          </a>
+          <a class="quick-action stagger-item" style="--stagger:3" href="/calculator">
+            <span class="qa-icon emerald" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/></svg></span>
+            <span class="qa-text"><span class="qa-title">เครื่องคำนวณการเงิน</span><span class="qa-desc">จำลองสินเชื่อและปันผล</span></span>
+          </a>
+          <a class="quick-action stagger-item" style="--stagger:4" href="/returns" id="qa-returns-link">
+            <span class="qa-icon amber" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg></span>
+            <span class="qa-text"><span class="qa-title">จ่ายปันผลและดอกเบี้ย</span><span class="qa-desc">จัดสรรผลตอบแทนประจำงวด</span></span>
+          </a>
+        </section>
+
+        <!-- Interactive Analytics Row -->
+        <section class="analytics-grid" aria-label="กราฟและสถิติพอร์ตสหกรณ์">
+          <article class="panel stagger-item" style="--stagger:2">
+            <div class="panel-header">
+              <h2 class="panel-title">สัดส่วนพอร์ตสหกรณ์</h2>
+              <span class="count-pill">Asset Mix</span>
+            </div>
+            <div class="panel-body">
+              <div class="chart-box"><canvas id="chart-asset-donut" aria-label="กราฟสัดส่วนหุ้น เงินฝาก และหนี้"></canvas></div>
+              <div class="chart-legend" id="chart-asset-legend"></div>
+            </div>
+          </article>
+
+          <article class="panel stagger-item" style="--stagger:3">
+            <div class="panel-header">
+              <h2 class="panel-title">ปริมาณธุรกรรมตามประเภท</h2>
+              <span class="count-pill">Volume</span>
+            </div>
+            <div class="panel-body">
+              <div class="chart-box"><canvas id="chart-tx-bar" aria-label="กราฟมูลค่าธุรกรรมแยกประเภท"></canvas></div>
+            </div>
+          </article>
+
+          <article class="panel stagger-item" style="--stagger:4">
+            <div class="panel-header">
+              <h2 class="panel-title">เกจการใช้วงเงินสินเชื่อ</h2>
+              <span class="count-pill">เพดาน 90%</span>
+            </div>
+            <div class="panel-body" id="dashboard-loan-gauge"></div>
+          </article>
+        </section>
+
+        <!-- Main Workspace: Members Table + Recent Activity Feed -->
+        <div class="dashboard-grid">
+          <section class="panel stagger-item" style="--stagger:4" aria-labelledby="members-heading">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <h2 class="panel-title" id="members-heading">ทะเบียนสมาชิกทั้งหมด</h2>
+                <span class="count-pill" id="members-shown-count">0 รายการ</span>
+              </div>
+              <div class="toolbar">
+                <label class="sr-only" for="search-input">ค้นหาสมาชิก</label>
+                <input id="search-input" type="search" placeholder="ค้นหารหัส หรือ ชื่อ..." />
+                <label class="sr-only" for="filter-member-status">กรองสถานะ</label>
+                <select id="filter-member-status" style="min-width:130px;">
+                  <option value="all">ทุกสถานะ</option>
+                  <option value="has-loan">มีหนี้คงค้าง</option>
+                  <option value="no-loan">ปลอดหนี้</option>
+                  <option value="zero">ยอด 0.00 (ปิดได้)</option>
+                </select>
+                <label class="sr-only" for="sort-members">เรียงลำดับ</label>
+                <select id="sort-members" style="min-width:135px;">
+                  <option value="id">เรียงตามรหัส</option>
+                  <option value="savings">เงินฝากสูงสุด</option>
+                  <option value="share">หุ้นสูงสุด</option>
+                  <option value="loan">หนี้สูงสุด</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>รหัส</th>
+                    <th>ชื่อ-นามสกุล</th>
+                    <th class="num">หุ้น (฿)</th>
+                    <th class="num">เงินฝาก (฿)</th>
+                    <th class="num">หนี้ (฿)</th>
+                    <th class="num">กู้เพิ่มได้ (฿)</th>
+                    <th>จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="members-tbody">
+                  <tr><td colspan="7"><div class="skeleton-line"></div></td></tr>
+                  <tr><td colspan="7"><div class="skeleton-line"></div></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="pagination-bar" id="members-pagination">
+              <span id="members-page-info">แสดง 0 รายการ</span>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-prev-page" disabled>ก่อนหน้า</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-next-page" disabled>ถัดไป</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel stagger-item" style="--stagger:5" aria-labelledby="activity-heading">
+            <div class="panel-header">
+              <h2 class="panel-title" id="activity-heading">ความเคลื่อนไหวล่าสุด</h2>
+              <a class="btn btn-ghost btn-sm" href="/history">ดูทั้งหมด</a>
+            </div>
+            <ul class="feed-list" id="recent-tx-list">
+              <li class="feed-item"><div class="skeleton-line"></div></li>
+              <li class="feed-item"><div class="skeleton-line"></div></li>
+            </ul>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Member Profile Slide-Over Drawer -->
+  <div class="drawer-backdrop" id="member-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-member-title" hidden>
+    <div class="drawer-panel">
+      <div class="modal-header">
+        <h2 class="modal-title" id="drawer-member-title">รายละเอียดบัญชีสมาชิก</h2>
+        <button type="button" class="btn-icon" data-close-modal="member-drawer" aria-label="ปิด">✕</button>
+      </div>
+      <div class="drawer-body form-stack" id="drawer-member-body"></div>
+      <div class="modal-footer" id="drawer-member-footer"></div>
+    </div>
+  </div>
+
+  <!-- Edit Member Modal -->
+  <div class="modal-backdrop" id="edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title" id="edit-modal-title">แก้ไขข้อมูลสมาชิก</h2>
+        <button type="button" class="btn-icon" data-close-modal="edit-modal" aria-label="ปิด">✕</button>
+      </div>
+      <form id="form-edit-member" novalidate>
+        <div class="modal-body form-stack">
+          <div class="field">
+            <label for="edit-id">รหัสสมาชิก</label>
+            <input id="edit-id" type="text" readonly disabled />
+          </div>
+          <div class="field">
+            <label for="edit-name">ชื่อ-นามสกุล</label>
+            <input id="edit-name" type="text" maxlength="255" required aria-describedby="edit-name-error" />
+            <p class="field-error" id="edit-name-error"></p>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-close-modal="edit-modal">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btn-save-member">บันทึกการเปลี่ยนแปลง</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Safe Delete Member Modal -->
+  <div class="modal-backdrop" id="delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title" id="delete-modal-title">ปิดบัญชีและลบสมาชิก</h2>
+        <button type="button" class="btn-icon" data-close-modal="delete-modal" aria-label="ปิด">✕</button>
+      </div>
+      <div class="modal-body form-stack">
+        <p id="delete-member-summary"></p>
+        <div id="delete-balance-notice" class="rule-callout"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close-modal="delete-modal">ยกเลิก</button>
+        <a class="btn btn-secondary btn-sm" id="delete-settle-link" href="/transactions" hidden>ไปเคลียร์ยอดบัญชี</a>
+        <button type="button" class="btn btn-danger btn-sm" id="btn-confirm-delete">ยืนยันปิดบัญชี</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Coop Policy Settings Modal -->
+  <div class="modal-backdrop" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title" id="settings-modal-title">ตั้งค่านโยบายสหกรณ์ (Admin)</h2>
+        <button type="button" class="btn-icon" data-close-modal="settings-modal" aria-label="ปิด">✕</button>
+      </div>
+      <form id="form-settings" novalidate>
+        <div class="modal-body form-stack">
+          <div class="field">
+            <label for="set-coop-name">ชื่อสหกรณ์ที่แสดงในระบบและใบเสร็จ</label>
+            <input id="set-coop-name" type="text" maxlength="120" required aria-describedby="set-coop-name-error" />
+            <p class="field-error" id="set-coop-name-error"></p>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="set-div-rate">อัตราปันผลหุ้นเริ่มต้น (%)</label>
+              <input id="set-div-rate" type="number" step="0.01" min="0" required aria-describedby="set-div-rate-error" />
+              <p class="field-error" id="set-div-rate-error"></p>
+            </div>
+            <div class="field">
+              <label for="set-int-rate">อัตราดอกเบี้ยเงินฝากเริ่มต้น (%)</label>
+              <input id="set-int-rate" type="number" step="0.01" min="0" required aria-describedby="set-int-rate-error" />
+              <p class="field-error" id="set-int-rate-error"></p>
+            </div>
+          </div>
+          <div class="field">
+            <label for="set-loan-ratio">เพดานสินเชื่อตามข้อบังคับสหกรณ์</label>
+            <input id="set-loan-ratio" type="text" value="90% ของมูลค่าหุ้น (0.90 × Share — คงที่ตาม CoopMember)" readonly disabled />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-close-modal="settings-modal">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btn-save-settings">บันทึกนโยบาย</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/js/core.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

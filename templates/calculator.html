@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>เครื่องคำนวณสินเชื่อและปันผล — CoopBank</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+</head>
+<body data-page="calculator">
+  <a class="skip-link" href="#main-content">ข้ามไปยังเนื้อหาหลัก</a>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar" aria-label="เมนูหลัก"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main id="main-content" class="page-container">
+        <div class="page-header">
+          <div>
+            <h1>เครื่องคำนวณสินเชื่อ เงินออม และปันผล</h1>
+            <p class="page-subtitle">จำลองวงเงินกู้ 90% จากทุนเรือนหุ้น ค่างวดผ่อนชำระรายเดือน และการเติบโตของปันผล+ดอกเบี้ยแบบทบต้น</p>
+          </div>
+        </div>
+
+        <section class="kpi-grid">
+          <article class="kpi-card grad-violet stagger-item" style="--stagger:0">
+            <div class="kpi-top"><span class="kpi-label">สิทธิ์วงเงินกู้สูงสุด (90%)</span></div>
+            <div class="kpi-value" id="calc-loan-cap">0.00 ฿</div>
+            <div class="kpi-meta" id="calc-loan-status">สอดคล้องตามกติกา CoopMember</div>
+          </article>
+          <article class="kpi-card grad-amber stagger-item" style="--stagger:1">
+            <div class="kpi-top"><span class="kpi-label">ค่างวดผ่อนชำระต่อเดือน</span></div>
+            <div class="kpi-value" id="calc-monthly-pay">0.00 ฿</div>
+            <div class="kpi-meta" id="calc-total-interest">ดอกเบี้ยรวมตลอดสัญญา 0.00 ฿</div>
+          </article>
+          <article class="kpi-card grad-emerald stagger-item" style="--stagger:2">
+            <div class="kpi-top"><span class="kpi-label">ปันผล + ดอกเบี้ยปีแรก</span></div>
+            <div class="kpi-value" id="calc-year1-return">0.00 ฿</div>
+            <div class="kpi-meta">คำนวณจากหุ้นและเงินฝากปัจจุบัน</div>
+          </article>
+          <article class="kpi-card grad-indigo stagger-item" style="--stagger:3">
+            <div class="kpi-top"><span class="kpi-label">มูลค่าพอร์ตคาดการณ์ปลายงวด</span></div>
+            <div class="kpi-value" id="calc-future-total">0.00 ฿</div>
+            <div class="kpi-meta" id="calc-horizon-meta">รวมเงินออมเพิ่มและผลตอบแทนทบต้น</div>
+          </article>
+        </section>
+
+        <div class="split-layout equal">
+          <section class="panel stagger-item" style="--stagger:2">
+            <div class="panel-header">
+              <h2 class="panel-title">ปรับค่าพารามิเตอร์จำลอง</h2>
+            </div>
+            <div class="panel-body form-stack">
+              <div class="field">
+                <div class="field-label-row">
+                  <label for="calc-share">ทุนเรือนหุ้นปัจจุบัน</label>
+                  <strong id="lbl-calc-share">50,000 ฿</strong>
+                </div>
+                <input id="calc-share" type="range" min="0" max="500000" step="1000" value="50000" />
+              </div>
+
+              <div class="field">
+                <div class="field-label-row">
+                  <label for="calc-savings">เงินฝากออมทรัพย์ปัจจุบัน</label>
+                  <strong id="lbl-calc-savings">30,000 ฿</strong>
+                </div>
+                <input id="calc-savings" type="range" min="0" max="500000" step="1000" value="30000" />
+              </div>
+
+              <div class="field">
+                <div class="field-label-row">
+                  <label for="calc-monthly-add">ออมเพิ่มต่อเดือน</label>
+                  <strong id="lbl-calc-monthly-add">2,000 ฿</strong>
+                </div>
+                <input id="calc-monthly-add" type="range" min="0" max="30000" step="500" value="2000" />
+              </div>
+
+              <div class="sim-divider"></div>
+
+              <div class="field">
+                <div class="field-label-row">
+                  <label for="calc-loan">วงเงินกู้ที่ต้องการจำลอง</label>
+                  <strong id="lbl-calc-loan">30,000 ฿</strong>
+                </div>
+                <input id="calc-loan" type="range" min="0" max="450000" step="1000" value="30000" />
+              </div>
+
+              <div class="form-row">
+                <div class="field">
+                  <label for="calc-loan-rate">ดอกเบี้ยเงินกู้ (%/ปี)</label>
+                  <input id="calc-loan-rate" type="number" step="0.1" min="0" max="30" value="6.0" />
+                </div>
+                <div class="field">
+                  <label for="calc-loan-months">ระยะเวลาผ่อน (เดือน)</label>
+                  <input id="calc-loan-months" type="number" min="1" max="120" value="24" />
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="field">
+                  <label for="calc-div-rate">อัตราปันผลหุ้น (%/ปี)</label>
+                  <input id="calc-div-rate" type="number" step="0.1" min="0" max="20" value="5.0" />
+                </div>
+                <div class="field">
+                  <label for="calc-int-rate">ดอกเบี้ยเงินฝาก (%/ปี)</label>
+                  <input id="calc-int-rate" type="number" step="0.1" min="0" max="15" value="2.0" />
+                </div>
+              </div>
+
+              <div class="field">
+                <div class="field-label-row">
+                  <label for="calc-years">ระยะเวลาจำลองการเติบโต</label>
+                  <strong id="lbl-calc-years">5 ปี</strong>
+                </div>
+                <input id="calc-years" type="range" min="1" max="15" step="1" value="5" />
+              </div>
+            </div>
+          </section>
+
+          <section class="panel stagger-item" style="--stagger:3">
+            <div class="panel-header">
+              <h2 class="panel-title">กราฟการเติบโตของสินทรัพย์รายปี</h2>
+              <span class="count-pill">Projection</span>
+            </div>
+            <div class="panel-body form-stack">
+              <div class="chart-box" style="height:280px;"><canvas id="chart-calc-growth" aria-label="กราฟคาดการณ์การเติบโตของพอร์ต"></canvas></div>
+              <div id="calc-eligibility-note" class="rule-callout"></div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/js/core.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

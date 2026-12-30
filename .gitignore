@@ -1,0 +1,26 @@
+# Secrets & local environment
+.env
+.env.local
+.env.*.local
+data/.secret_key
+
+# Local SQLite database files
+data/*.db
+data/*.db-*
+
+# Python caches & virtualenvs
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Vercel local CLI folder
+.vercel/
+
+# Temporary local verification/audit scripts
+verify_*.py
+audit_*.py
+run_isolated_server.py
+run_seeded_server.py
+stress_test_*.py

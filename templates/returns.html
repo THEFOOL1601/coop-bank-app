@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ปันผลและดอกเบี้ย — CoopBank</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body data-page="returns">
+  <a class="skip-link" href="#main-content">ข้ามไปยังเนื้อหาหลัก</a>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar" aria-label="เมนูหลัก"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main id="main-content" class="page-container">
+        <div class="page-header">
+          <div>
+            <h1>คำนวณและจ่ายปันผล / ดอกเบี้ย (Admin)</h1>
+            <p class="page-subtitle">คำนวณผลตอบแทนจากหุ้นและเงินฝาก แล้วโอนเข้าบัญชีออมทรัพย์ของสมาชิกทุกคน (<strong id="ret-member-count">0 คน</strong>)</p>
+          </div>
+        </div>
+
+        <div id="page-error" class="error-banner" role="alert">
+          <span id="page-error-text">ไม่สามารถโหลดข้อมูลสมาชิกได้</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-retry-load">ลองใหม่</button>
+        </div>
+
+        <div class="split-layout equal">
+          <section class="panel stagger-item" style="--stagger:0">
+            <div class="panel-header">
+              <h2 class="panel-title">กำหนดอัตราผลตอบแทน</h2>
+            </div>
+            <div class="panel-body">
+              <form id="form-returns" class="form-stack" novalidate>
+                <div class="form-row">
+                  <div class="field">
+                    <label for="ret-div">อัตราปันผลหุ้น</label>
+                    <div class="input-affix">
+                      <input id="ret-div" type="number" step="0.01" min="0" value="5" required aria-describedby="ret-div-error" />
+                      <span class="affix-suffix">%</span>
+                    </div>
+                    <p class="field-error" id="ret-div-error"></p>
+                  </div>
+                  <div class="field">
+                    <label for="ret-int">อัตราดอกเบี้ยเงินฝาก</label>
+                    <div class="input-affix">
+                      <input id="ret-int" type="number" step="0.01" min="0" value="2" required aria-describedby="ret-int-error" />
+                      <span class="affix-suffix">%</span>
+                    </div>
+                    <p class="field-error" id="ret-int-error"></p>
+                  </div>
+                </div>
+
+                <div class="summary-kv">
+                  <div class="kv-box"><div class="kv-label">จำนวนสมาชิกที่ได้รับสิทธิ์</div><div class="kv-value" id="ret-est-members">0 คน</div></div>
+                  <div class="kv-box"><div class="kv-label">ประมาณการยอดจ่ายรวม</div><div class="kv-value amount-positive" id="ret-est-total">0.00 ฿</div></div>
+                </div>
+
+                <div class="rule-callout">
+                  <div><strong>สูตรการคำนวณ:</strong> (ทุนเรือนหุ้น × ปันผล%) + (เงินฝาก × ดอกเบี้ย%) โอนเข้าบัญชีออมทรัพย์ของแต่ละสมาชิกโดยอัตโนมัติ</div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full" id="btn-returns-submit">ตรวจสอบและจ่ายปันผลให้สมาชิกทุกคน</button>
+              </form>
+
+              <div id="returns-result" class="result-box" role="status"></div>
+            </div>
+          </section>
+
+          <section class="panel stagger-item" style="--stagger:1" aria-labelledby="ret-preview-heading">
+            <div class="panel-header">
+              <h2 class="panel-title" id="ret-preview-heading">ตารางประมาณการรายบุคคล</h2>
+              <span class="count-pill" id="ret-rate-pill">ปันผล 5% / ดอกเบี้ย 2%</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>รหัส</th>
+                    <th>ชื่อสมาชิก</th>
+                    <th class="num">ปันผลหุ้น (฿)</th>
+                    <th class="num">ดอกเบี้ยฝาก (฿)</th>
+                    <th class="num">รับรวม (฿)</th>
+                  </tr>
+                </thead>
+                <tbody id="ret-preview-tbody">
+                  <tr><td colspan="5"><div class="skeleton-line"></div></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Confirm Bulk Payout Modal -->
+  <div class="modal-backdrop" id="returns-modal" role="dialog" aria-modal="true" aria-labelledby="returns-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title" id="returns-modal-title">ยืนยันการจ่ายปันผลและดอกเบี้ย</h2>
+        <button type="button" class="btn-icon" data-close-modal="returns-modal" aria-label="ปิด">✕</button>
+      </div>
+      <div class="modal-body form-stack">
+        <p id="returns-confirm-text"></p>
+        <div class="rule-callout warn">
+          <span>รายการนี้จะโอนเงินเข้าบัญชีออมทรัพย์ของสมาชิกทุกคนและบันทึกประวัติธุรกรรมทันที</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-close-modal="returns-modal">ยกเลิก</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-returns">ยืนยันจ่ายปันผล</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/core.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

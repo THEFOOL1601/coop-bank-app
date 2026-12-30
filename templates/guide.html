@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>คู่มือเริ่มต้นใช้งาน — CoopBank</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body data-page="guide">
+  <a class="skip-link" href="#main-content">ข้ามไปยังเนื้อหาหลัก</a>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar" aria-label="เมนูหลัก"></aside>
+    <div class="main-area">
+      <header class="topbar" id="app-topbar"></header>
+      <main id="main-content" class="page-container">
+        <div class="page-header">
+          <div>
+            <h1>คู่มือเริ่มต้นใช้งาน CoopBank</h1>
+            <p class="page-subtitle">คำแนะนำการใช้งานแบบละเอียดทีละขั้นตอนสำหรับผู้เริ่มต้น ครอบคลุมทุกบทบาท กติกาการคำนวณ คำศัพท์สหกรณ์ และคำถามที่พบบ่อย</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-all-tours">รีเซ็ตสถานะทัวร์ทั้งหมด</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-guide-replay-tour">เริ่มทัวร์แนะนำทีละขั้น</button>
+          </div>
+        </div>
+
+        <!-- Role Tabs -->
+        <div style="margin-bottom:20px;overflow-x:auto;padding-bottom:4px;">
+          <div class="tabs-bar" id="guide-tabs" role="tablist" aria-label="เลือกหมวดหมู่คู่มือตามบทบาท">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-guide-tab="quickstart">เริ่มต้นใช้งาน</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-guide-tab="member">สำหรับสมาชิก (Member)</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-guide-tab="staff">สำหรับเจ้าหน้าที่ (Staff)</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-guide-tab="admin">สำหรับผู้ดูแล (Admin)</button>
+          </div>
+        </div>
+
+        <!-- TAB 1: Quick-Start Journey -->
+        <section class="guide-tab-panel form-stack" id="gtab-quickstart" role="tabpanel">
+          <div class="panel stagger-item" style="--stagger:0">
+            <div class="panel-header">
+              <h2 class="panel-title">เส้นทางเริ่มต้นใช้งาน 4 ขั้นตอน (Quick-Start Journey)</h2>
+              <span class="count-pill">ใช้เวลา 2 นาที</span>
+            </div>
+            <div class="panel-body">
+              <div class="journey-grid">
+                <article class="journey-step">
+                  <span class="step-num">1</span>
+                  <h3>เข้าสู่ระบบตามบทบาท</h3>
+                  <p>ลงชื่อเข้าใช้ที่หน้า <code>/login</code> ด้วยบัญชีสมาชิก เจ้าหน้าที่ หรือผู้ดูแลระบบ (หรือสมัครสมาชิกออนไลน์ใหม่ได้ทันที)</p>
+                </article>
+                <article class="journey-step">
+                  <span class="step-num">2</span>
+                  <h3>ตรวจสอบยอดคงเหลือ</h3>
+                  <p>ดูยอดทุนเรือนหุ้น เงินฝากออมทรัพย์ หนี้คงค้าง และเกจวงเงินกู้ 90% แบบเรียลไทม์บนแดชบอร์ดหรือพอร์ทัลส่วนตัว</p>
+                </article>
+                <article class="journey-step">
+                  <span class="step-num">3</span>
+                  <h3>ทำธุรกรรมหรือโอนเงิน</h3>
+                  <p>เลือกซื้อหุ้น ฝาก ถอน กู้เงิน คืนหนี้ หรือโอนให้สมาชิกอื่น พร้อมดูยอดจำลองก่อนกดยืนยันทุกครั้ง</p>
+                </article>
+                <article class="journey-step">
+                  <span class="step-num">4</span>
+                  <h3>รับ E-Receipt &amp; พิมพ์สมุดคู่ฝาก</h3>
+                  <p>คลิกที่รายการใดก็ได้ในประวัติเพื่อเปิดใบเสร็จอิเล็กทรอนิกส์ (E-Receipt) หรือพิมพ์สมุดคู่ฝากเป็น PDF</p>
+                </article>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel stagger-item" style="--stagger:1">
+            <div class="panel-header">
+              <h2 class="panel-title">สรุปความสามารถหลักของระบบ</h2>
+              <span class="count-pill">ครบทุกฟีเจอร์</span>
+            </div>
+            <div class="panel-body">
+              <div class="guide-feature-grid">
+                <div class="guide-feature-card">
+                  <h4>สมัครสมาชิก &amp; ซื้อหุ้น</h4>
+                  <p>เปิดบัญชีใหม่ด้วยรหัสสมาชิกที่ไม่ซ้ำ พร้อมกำหนดหุ้นและเงินฝากเริ่มต้น ซื้อหุ้นเพิ่มได้ตลอดเวลาเพื่อขยายสิทธิ์กู้</p>
+                </div>
+                <div class="guide-feature-card">
+                  <h4>ฝาก ถอน และโอนเงิน</h4>
+                  <p>ฝาก-ถอนเงินออมทรัพย์ทันที โอนเงินข้ามบัญชีสมาชิกภายในสหกรณ์แบบไม่มีค่าธรรมเนียม พร้อมตรวจยอดคงเหลืออัตโนมัติ</p>
+                </div>
+                <div class="guide-feature-card">
+                  <h4>สินเชื่อ 90% &amp; ชำระคืนหนี้</h4>
+                  <p>ยื่นกู้ได้สูงสุด <strong>(หุ้น × 90%) − หนี้เดิม</strong> เงินกู้ที่อนุมัติจะเข้าบัญชีออมทรัพย์ทันที และทยอยชำระคืนหนี้ได้ตามยอดคงค้าง</p>
+                </div>
+                <div class="guide-feature-card">
+                  <h4>ปันผลและดอกเบี้ยประจำงวด</h4>
+                  <p>ผู้ดูแลคำนวณผลตอบแทน <strong>(หุ้น × ปันผล%) + (เงินฝาก × ดอกเบี้ย%)</strong> พร้อมตารางพรีวิวก่อนโอนเข้าบัญชีสมาชิกทุกคน</p>
+                </div>
+                <div class="guide-feature-card">
+                  <h4>E-Receipt &amp; สมุดคู่ฝากดิจิทัล</h4>
+                  <p>ออกสลิปอ้างอิง <code>COOP-xxxxxx</code> ทุกธุรกรรม พิมพ์สมุดคู่ฝากและส่งออก CSV ที่เปิดภาษาไทยใน Excel ได้ทันที</p>
+                </div>
+                <div class="guide-feature-card">
+                  <h4>เครื่องคำนวณ &amp; ประกาศสหกรณ์</h4>
+                  <p>จำลองค่างวดผ่อนชำระและการเติบโตของเงินออมด้วยสไลเดอร์ พร้อมติดตามประกาศสำคัญผ่านกระดิ่งแจ้งเตือนด้านบน</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: Member Guide -->
+        <section class="guide-tab-panel form-stack" id="gtab-member" role="tabpanel" hidden>
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">คู่มือสำหรับสมาชิก (Member Portal)</h2>
+              <span class="badge badge-positive">พอร์ทัลส่วนตัว /portal</span>
+            </div>
+            <div class="panel-body form-stack">
+              <p>เมื่อเข้าสู่ระบบด้วยบัญชีสมาชิก ระบบจะพามายัง <strong>พอร์ทัลบริการตนเอง (`/portal`)</strong> โดยข้อมูลทุกอย่างถูกแยกความเป็นส่วนตัวอย่างเข้มงวด — คุณจะเห็นและทำรายการได้เฉพาะบัญชีของตนเองเท่านั้น</p>
+              <div class="guide-feature-grid">
+                <div class="guide-feature-card">
+                  <h4>1. ดูยอดบัญชีและเกจวงเงินกู้ 90%</h4>
+                  <p>การ์ดด้านบนแสดงหุ้น เงินฝาก หนี้ และมูลค่าสุทธิ ส่วนเกจด้านขวาแสดงเปอร์เซ็นต์การใช้วงเงินเทียบเพดาน 90%</p>
+                </div>
+                <div class="guide-feature-card">
+                  <h4>2. ตัวอย่างการคำนวณสิทธิ์กู้</h4>
+                  <p>หากคุณถือหุ้น <strong>10,000 บาท</strong> และมีหนี้เดิม <strong>2,000 บาท</strong> สิทธิ์กู้เพิ่มสูงสุดคือ <code>(10,000 × 0.9) − 2,000 = 7,000 บาท</code></p>
+                </div>
+                <div class="guide-feature-card">
+                  <h4>3. ทำรายการด้วยตนเอง &amp; โอนเงิน</h4>
+                  <p>เลือกแท็บ <strong>ฝาก/ถอน/กู้/หุ้น</strong> หรือ <strong>โอนให้สมาชิกอื่น</strong> มีปุ่มลัดเลือกจำนวนเงินและปุ่ม "สูงสุดที่ทำได้" ช่วยกรอกอัตโนมัติ</p>
+                </div>
+                <div class="guide-feature-card">
+                  <h4>4. พิมพ์สมุดคู่ฝาก &amp; ใบเสร็จ E-Receipt</h4>
+                  <p>กดปุ่ม <strong>สมุดคู่ฝาก / พิมพ์ Statement</strong> ด้านบน หรือคลิกที่แถวรายการใดก็ได้ในตารางเพื่อพิมพ์สลิป E-Receipt</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: Staff Guide -->
+        <section class="guide-tab-panel form-stack" id="gtab-staff" role="tabpanel" hidden>
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">คู่มือสำหรับเจ้าหน้าที่เคาน์เตอร์ (Staff / Teller)</h2>
+              <span class="badge badge-accent">ปฏิบัติการหน้าเคาน์เตอร์</span>
+            </div>
+            <div class="panel-body form-stack">
+              <p>เจ้าหน้าที่สามารถดูแลสมาชิกและปฏิบัติงานธุรกรรมประจำวันได้ครบถ้วน ยกเว้นคำสั่งระดับผู้บริหาร (การปิดบัญชี/ลบสมาชิก การจ่ายปันผลทั้งระบบ การจัดการบัญชีผู้ใช้ RBAC และการสำรอง JSON)</p>
+              <div class="guide-feature-grid">
+                <div class="guide-feature-card">
+                  <h4>1. เปิดบัญชีสมาชิกใหม่ (/register)</h4>
+                  <p>กรอกรหัสสมาชิก ชื่อ-นามสกุล หุ้นและเงินฝากเริ่มต้น ระบบจะพรีวิววงเงินกู้เริ่มต้น 90% และสร้างลิงก์ไปทำรายการต่อทันที</p>
+                </div>
+                <div class="guide-feature-card">
+                  <h4>2. เคาน์เตอร์ธุรกรรม (/transactions)</h4>
+                  <p>เลือกสมาชิกและประเภทรายการ (รองรับปุ่มลูกศรคีย์บอร์ด) ตรวจดูตาราง <strong>ประมาณการหลังทำรายการ</strong> ด้านขวาทุกครั้งก่อนยืนยัน</p>
+                </div>
+                <div class="guide-feature-card">
+                  <h4>3. โอนเงินระหว่างสมาชิก (/transfer)</h4>
+                  <p>เลือกบัญชีต้นทางและปลายทาง มีปุ่มสลับบัญชีทันที และแจ้งเตือนล่วงหน้าหากเลือกบัญชีเดียวกันหรือยอดเงินไม่พอ</p>
+                </div>
+                <div class="guide-feature-card">
+                  <h4>4. ตรวจสอบประวัติ &amp; ออกสลิป (/history)</h4>
+                  <p>กรองตามประเภทธุรกรรม ค้นหารหัส/ชื่อ พิมพ์สลิป E-Receipt ให้สมาชิก หรือดาวน์โหลดรายงาน CSV</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: Admin Guide -->
+        <section class="guide-tab-panel form-stack" id="gtab-admin" role="tabpanel" hidden>
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">คู่มือสำหรับผู้ดูแลระบบ (Admin)</h2>
+              <span class="badge badge-indigo">สิทธิ์ควบคุมเต็มระบบ</span>
+            </div>
+            <div class="panel-body form-stack">
+              <p>ผู้ดูแลระบบเข้าถึงทุกฟังก์ชัน รวมถึงเครื่องมือเชิงนโยบาย การบริหารสิทธิ์ RBAC การจัดสรรปันผลประจำปี และการสำรองฐานข้อมูล</p>
+              <div class="guide-feature-grid">
+                <div class="guide-feature-card">
+                  <h4>1. คำนวณและจ่ายปันผล/ดอกเบี้ย (/returns)</h4>
+                  <p>กำหนดอัตราปันผล (%) และดอกเบี้ย (%) ตัวอย่าง: หุ้น 10,000 × 5% (500 ฿) + ฝาก 20,000 × 2% (400 ฿) = +900 ฿ โอนเข้าเงินฝากพร้อมหน้าต่างยืนยัน 2 ขั้น</p>
+                </div>
+                <div class="guide-feature-card">
+                  <h4>2. จัดการผู้ใช้งาน &amp; RBAC (/admin/users)</h4>
+                  <p>สร้าง/แก้ไขผู้ใช้ เปลี่ยนบทบาท เชื่อมโยง <code>member_id</code> รีเซ็ตรหัสผ่าน หรือระงับการใช้งาน (ระบบป้องกันการลบผู้ดูแลคนสุดท้ายอัตโนมัติ)</p>
+                </div>
+                <div class="guide-feature-card">
+                  <h4>3. ประกาศข่าวสาร &amp; ปักหมุด (/announcements)</h4>
+                  <p>เผยแพร่ประกาศ ปักหมุดไว้บนสุด และแจ้งเตือนผ่านกระดิ่ง Topbar ถึงสมาชิกและเจ้าหน้าที่ทุกคนทันที</p>
+                </div>
+                <div class="guide-feature-card">
+                  <h4>4. ปิดบัญชีอย่างปลอดภัย นโยบาย &amp; สำรองข้อมูล</h4>
+                  <p>ปิดบัญชีสมาชิกได้เฉพาะเมื่อหุ้น เงินฝาก และหนี้เป็น 0.00 ฿ ตั้งชื่อสหกรณ์/อัตราเริ่มต้นที่ปุ่ม <strong>ตั้งค่านโยบาย</strong> และดาวน์โหลด <strong>สำรอง JSON</strong></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Glossary of Cooperative Terms -->
+        <section class="panel stagger-item" style="--stagger:2;margin-top:22px;">
+          <div class="panel-header">
+            <h2 class="panel-title">คำศัพท์สหกรณ์ที่ควรรู้ (Glossary)</h2>
+            <span class="count-pill">เข้าใจง่าย</span>
+          </div>
+          <div class="panel-body">
+            <dl class="glossary-grid">
+              <div class="glossary-item">
+                <dt>ทุนเรือนหุ้น (Share Capital)</dt>
+                <dd>เงินสะสมหุ้นที่สมาชิกถือครองในสหกรณ์ ใช้เป็นฐานในการรับเงินปันผลประจำปีและคำนวณสิทธิ์วงเงินกู้</dd>
+              </div>
+              <div class="glossary-item">
+                <dt>เงินฝากออมทรัพย์ (Savings)</dt>
+                <dd>ยอดเงินฝากสภาพคล่องที่สามารถฝากเพิ่ม ถอน โอนให้สมาชิกอื่น และรับดอกเบี้ยหรือปันผลโอนเข้าได้ทันที</dd>
+              </div>
+              <div class="glossary-item">
+                <dt>วงเงินกู้ 90% (Loan Ceiling)</dt>
+                <dd>เพดานสินเชื่อสูงสุดตามข้อบังคับสหกรณ์ คำนวณจาก <code>(ทุนเรือนหุ้น × 90%) − ยอดหนี้คงค้างเดิม</code></dd>
+              </div>
+              <div class="glossary-item">
+                <dt>เงินปันผล (Dividend)</dt>
+                <dd>ผลตอบแทนที่สหกรณ์จัดสรรให้สมาชิกตามสัดส่วนทุนเรือนหุ้นที่ถือครอง</dd>
+              </div>
+              <div class="glossary-item">
+                <dt>ดอกเบี้ยเงินฝาก (Interest)</dt>
+                <dd>ผลตอบแทนที่คำนวณจากยอดเงินฝากออมทรัพย์และโอนทบเข้าบัญชีออมทรัพย์ของสมาชิก</dd>
+              </div>
+              <div class="glossary-item">
+                <dt>E-Receipt (ใบเสร็จอิเล็กทรอนิกส์)</dt>
+                <dd>หลักฐานการทำรายการที่มีเลขที่อ้างอิงเฉพาะ (เช่น <code>COOP-000014</code>) สามารถเปิดดูย้อนหลังและพิมพ์เป็น PDF ได้</dd>
+              </div>
+              <div class="glossary-item">
+                <dt>สมุดบัญชีดิจิทัล (Digital Passbook)</dt>
+                <dd>หน้ารวมสถานะหุ้น เงินฝาก หนี้ และรายการเดินบัญชีย้อนหลังทั้งหมดของสมาชิกรายบุคคลในรูปแบบพร้อมพิมพ์</dd>
+              </div>
+              <div class="glossary-item">
+                <dt>RBAC (Role-Based Access Control)</dt>
+                <dd>ระบบควบคุมสิทธิ์ตามบทบาท (Admin / Staff / Member) ที่ตรวจสอบความปลอดภัยทั้งฝั่งหน้าเว็บและเซิร์ฟเวอร์</dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+
+        <!-- FAQ & Troubleshooting Accordion -->
+        <section class="panel stagger-item" style="--stagger:3;margin-top:22px;">
+          <div class="panel-header">
+            <h2 class="panel-title">คำถามที่พบบ่อยและการแก้ปัญหา (FAQ)</h2>
+            <span class="count-pill">6 หัวข้อ</span>
+          </div>
+          <div class="panel-body">
+            <div class="faq-list" id="faq-accordion">
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false">
+                  <span>ทำไมไม่สามารถลบหรือปิดบัญชีสมาชิกบางรายที่มียอดคงเหลือได้?</span>
+                  <span class="faq-chevron" aria-hidden="true">▾</span>
+                </button>
+                <div class="faq-content" hidden>
+                  <p>เพื่อความปลอดภัยทางบัญชี ระบบกำหนดให้ปิดบัญชีได้เฉพาะสมาชิกที่มียอด <strong>ทุนเรือนหุ้น = 0.00 ฿, เงินฝาก = 0.00 ฿ และหนี้คงค้าง = 0.00 ฿</strong> เท่านั้น กรุณาเคลียร์ยอดให้ครบก่อน จากนั้นประวัติธุรกรรมเดิมทั้งหมดจะยังคงถูกเก็บไว้ตรวจสอบย้อนหลังได้</p>
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false">
+                  <span>ทำไมวงเงินกู้จึงถูกจำกัด และจะเพิ่มวงเงินกู้ได้อย่างไร?</span>
+                  <span class="faq-chevron" aria-hidden="true">▾</span>
+                </button>
+                <div class="faq-content" hidden>
+                  <p>ตามกติกา <code>CoopMember</code> สมาชิกกู้ได้สูงสุด <strong>90% ของทุนเรือนหุ้นหักด้วยหนี้เดิม</strong> หากต้องการขยายวงเงินกู้ สามารถซื้อหุ้นเพิ่ม หรือชำระคืนหนี้เดิมเพื่อเพิ่มวงเงินกู้คงเหลือได้ทันที</p>
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false">
+                  <span>วิธีสลับระหว่างโหมดสว่าง (Light Mode) และโหมดมืด (Dark Mode)</span>
+                  <span class="faq-chevron" aria-hidden="true">▾</span>
+                </button>
+                <div class="faq-content" hidden>
+                  <p>คลิกที่ปุ่มรูปพระจันทร์/พระอาทิตย์บนแถบด้านบนขวา (Topbar) ระบบจะสลับโทนสีทันทีและจดจำค่าที่คุณเลือกไว้ในเบราว์เซอร์อัตโนมัติ</p>
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false">
+                  <span>วิธีพิมพ์ใบเสร็จ E-Receipt หรือบันทึกสมุดคู่ฝากเป็นไฟล์ PDF</span>
+                  <span class="faq-chevron" aria-hidden="true">▾</span>
+                </button>
+                <div class="faq-content" hidden>
+                  <p>คลิกที่รายการธุรกรรมใดก็ได้เพื่อเปิดหน้าต่าง E-Receipt (หรือกดปุ่ม <strong>สมุดคู่ฝาก / พิมพ์ Statement</strong>) จากนั้นกดปุ่ม <strong>พิมพ์ / บันทึก PDF</strong> และเลือกปลายทางเป็น <em>Save as PDF</em> ระบบได้จัดรูปแบบหน้ากระดาษให้ซ่อนเมนูด้านข้างเรียบร้อยแล้ว</p>
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false">
+                  <span>ต้องการเปิดดูทัวร์แนะนำการใช้งานอีกครั้งทำอย่างไร?</span>
+                  <span class="faq-chevron" aria-hidden="true">▾</span>
+                </button>
+                <div class="faq-content" hidden>
+                  <p>กดปุ่ม <strong>เริ่มทัวร์แนะนำทีละขั้น</strong> ที่ด้านบนของหน้านี้ หรือคลิกปุ่มรูปเข็มทิศ/คำถามบนแถบด้านบนขวาได้ทุกเวลา หากต้องการให้หน้าต่างต้อนรับแสดงอัตโนมัติอีกครั้งสำหรับบัญชีทดลองทั้งหมด ให้กดปุ่ม <strong>รีเซ็ตสถานะทัวร์ทั้งหมด</strong></p>
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false">
+                  <span>บัญชีทดลองใช้งานเริ่มต้น (Demo Accounts) มีอะไรบ้าง?</span>
+                  <span class="faq-chevron" aria-hidden="true">▾</span>
+                </button>
+                <div class="faq-content" hidden>
+                  <p>ผู้ดูแลระบบ: <code>admin / admin123</code> • เจ้าหน้าที่: <code>staff / staff123</code> • สมาชิกตัวอย่าง: <code>M001 / member123</code> (ควรเปลี่ยนรหัสผ่านในหน้า <code>/admin/users</code> ก่อนนำไปใช้งานจริง)</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/js/core.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
