@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/css/style.css" />
+  <link rel="stylesheet" href="/static/css/style.css?v=2" />
 </head>
 <body data-page="forbidden">
   <main style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;">
@@ -26,16 +26,17 @@
       </div>
     </div>
   </main>
-  <script src="/static/js/core.js"></script>
+  <script src="/static/js/core.js?v=2" defer></script>
   <script>
-    (async () => {
+    document.addEventListener("DOMContentLoaded", async () => {
+      if (!window.CoopCore) return;
       const me = await window.CoopCore.apiGet("/api/auth/me");
       const btn = document.getElementById("btn-403-home");
       if (me.ok && me.user && me.user.role !== "member") {
         btn.href = "/";
         btn.textContent = "กลับสู่แดชบอร์ดผู้บริหาร";
       }
-    })();
+    });
   </script>
 </body>
 </html>

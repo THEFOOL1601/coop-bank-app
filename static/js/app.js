@@ -131,7 +131,7 @@
     }
   }
 
-  async function loadExecutiveState() {
+  async function loadExecutiveState(pageKey = null) {
     const data = await C.apiGet("/api/state");
     if (data.networkError || !data.ok) {
       C.showPageError(data.message || "ไม่สามารถโหลดข้อมูลจากฐานข้อมูลได้");
@@ -139,7 +139,11 @@
     }
     C.clearPageError();
     state = data;
-    if (state.settings) C.setSettings(state.settings);
+    if (pageKey && data.user) {
+      C.hydrateShellFromResponse(pageKey, data);
+    } else if (state.settings) {
+      C.setSettings(state.settings);
+    }
     return state;
   }
 
@@ -220,6 +224,7 @@
         return;
       }
 
+      C.clearShellCache();
       C.showToast(`ยินดีต้อนรับ ${res.user.full_name}`, true);
       const safeNext =
         nextUrl.startsWith("/") && !nextUrl.startsWith("//") && !nextUrl.startsWith("/login")
@@ -260,6 +265,7 @@
       C.setButtonLoading(btn, false);
       C.showToast(res.message, res.ok);
       if (res.ok) {
+        C.clearShellCache();
         setTimeout(() => {
           window.location.href = res.redirect || "/portal";
         }, 280);
@@ -520,19 +526,22 @@
     C.openModal("delete-modal");
   }
 
-  async function refreshDashboard() {
+  async function refreshDashboard(pageKey = null) {
     try {
-      await loadExecutiveState();
+      await loadExecutiveState(pageKey);
       renderDashboardSummaryAndCharts();
       renderDashboardMembersTable();
       renderDashboardRecentActivity();
+      return C.getUser();
     } catch {
-      // handled by banner
+      return C.getUser();
     }
   }
 
   async function initDashboard() {
-    const user = await C.initShell("dashboard");
+    // Paint sidebar/topbar immediately from sessionStorage if warm, then fetch ONLY /api/state (0 waterfall!)
+    C.paintShellFromCache("dashboard");
+    const user = (await refreshDashboard("dashboard")) || (await C.initShell("dashboard", { deferAuthToPageData: true }));
     if (!user) return;
 
     const isAdmin = user.role === "admin";
@@ -547,7 +556,6 @@
       qaReturns.querySelector(".qa-desc").textContent = "ตรวจสอบสลิปและส่งออก CSV";
     }
 
-    await refreshDashboard();
     C.maybeAutoStartOnboarding("dashboard");
 
     window.addEventListener("coop:themechange", () => {
@@ -645,7 +653,7 @@
         const res = await C.apiSend("/api/settings", "PUT", { coop_name, default_div_rate, default_int_rate });
         C.setButtonLoading(btn, false);
         C.showToast(res.message, res.ok);
-        if (res.ok) { C.closeModal("settings-modal"); await refreshDashboard(); }
+        if (res.ok) { C.clearShellCache(); C.closeModal("settings-modal"); await refreshDashboard("dashboard"); }
       });
     }
   }
@@ -673,15 +681,18 @@
     }
   }
 
-  async function refreshPortal() {
+  async function refreshPortal(pageKey = null) {
     const params = new URLSearchParams(window.location.search);
     const qMember = params.get("member") ? `?member=${encodeURIComponent(params.get("member"))}` : "";
     const res = await C.apiGet(`/api/portal${qMember}`);
     if (!res.ok) {
       C.showToast(res.message || "ไม่สามารถโหลดข้อมูลพอร์ทัลได้", false);
-      return;
+      return null;
     }
     portalData = res;
+    if (pageKey && res.user) {
+      C.hydrateShellFromResponse(pageKey, res);
+    }
     const m = res.member;
 
     document.getElementById("portal-unlinked").hidden = Boolean(m);
@@ -751,9 +762,10 @@
   }
 
   async function initPortal() {
-    const user = await C.initShell("portal");
+    C.paintShellFromCache("portal");
+    await refreshPortal("portal");
+    const user = C.getUser() || (await C.initShell("portal", { deferAuthToPageData: true }));
     if (!user) return;
-    await refreshPortal();
     C.maybeAutoStartOnboarding("portal");
 
     document.getElementById("btn-portal-passbook")?.addEventListener("click", () => {
@@ -822,8 +834,7 @@
       C.showToast(res.message, res.ok);
       if (res.ok) {
         amtInput.value = "";
-        await refreshPortal();
-    C.maybeAutoStartOnboarding("portal");
+        await refreshPortal("portal");
       } else {
         C.setFieldError("portal-amt", res.message);
       }
@@ -855,8 +866,7 @@
       C.showToast(res.message, res.ok);
       if (res.ok) {
         trAmtInput.value = "";
-        await refreshPortal();
-    C.maybeAutoStartOnboarding("portal");
+        await refreshPortal("portal");
       } else {
         C.setFieldError("portal-tr-amt", res.message);
       }
@@ -882,15 +892,10 @@
     sel.value = selected || "";
   }
 
-  async function refreshUsers() {
-    const res = await C.apiGet("/api/users");
-    if (!res.ok) { C.showToast(res.message || "โหลดรายชื่อผู้ใช้ไม่สำเร็จ", false); return; }
-    allUsers = res.users || [];
-    userMembersList = res.members || [];
-    document.getElementById("users-count-pill").textContent = `${allUsers.length} บัญชี`;
-
+  function renderUsersTable() {
     const me = C.getUser();
     const tbody = document.getElementById("users-tbody");
+    if (!tbody) return;
     tbody.innerHTML = allUsers
       .map(
         (u) => `
@@ -912,10 +917,19 @@
       .join("");
   }
 
+  async function refreshUsers() {
+    const res = await C.apiGet("/api/users");
+    if (!res.ok) { C.showToast(res.message || "โหลดรายชื่อผู้ใช้ไม่สำเร็จ", false); return; }
+    allUsers = res.users || [];
+    userMembersList = res.members || [];
+    document.getElementById("users-count-pill").textContent = `${allUsers.length} บัญชี`;
+    renderUsersTable();
+  }
+
   async function initAdminUsers() {
-    const user = await C.initShell("admin-users");
+    const [user] = await Promise.all([C.initShell("admin-users"), refreshUsers()]);
     if (!user) return;
-    await refreshUsers();
+    if (allUsers.length) renderUsersTable();
 
     ["u-username", "u-fullname", "u-password"].forEach((id) => {
       document.getElementById(id)?.addEventListener("input", () => C.clearFieldError(id));
@@ -970,7 +984,7 @@
         if (!ok) return;
         const res = await C.apiSend(`/api/users/${u.id}`, "DELETE");
         C.showToast(res.message, res.ok);
-        if (res.ok) await refreshUsers();
+        if (res.ok) { C.clearShellCache(); await refreshUsers(); }
       }
     });
 
@@ -997,7 +1011,7 @@
         : await C.apiSend("/api/users", "POST", { username, full_name, role, member_id, password });
       C.setButtonLoading(btn, false);
       C.showToast(res.message, res.ok);
-      if (res.ok) { C.closeModal("user-modal"); await refreshUsers(); }
+      if (res.ok) { C.clearShellCache(); C.closeModal("user-modal"); await refreshUsers(); }
     });
   }
 
@@ -1070,21 +1084,24 @@
   }
 
   async function initCalculator() {
+    // Render default simulator immediately without waiting for network
+    updateCalculator(false);
     const user = await C.initShell("calculator");
     if (!user) return;
     const settings = C.getSettings();
     if (settings.default_div_rate !== undefined) document.getElementById("calc-div-rate").value = settings.default_div_rate;
     if (settings.default_int_rate !== undefined) document.getElementById("calc-int-rate").value = settings.default_int_rate;
+    updateCalculator(true);
 
     if (user.member_id) {
-      const mRes = await C.apiGet(`/api/members/${encodeURIComponent(user.member_id)}`);
-      if (mRes.ok && mRes.member) {
-        if (mRes.member.share > 0) document.getElementById("calc-share").value = Math.min(500000, Math.round(mRes.member.share));
-        if (mRes.member.savings > 0) document.getElementById("calc-savings").value = Math.min(500000, Math.round(mRes.member.savings));
-      }
+      C.apiGet(`/api/members/${encodeURIComponent(user.member_id)}`).then((mRes) => {
+        if (mRes.ok && mRes.member) {
+          if (mRes.member.share > 0) document.getElementById("calc-share").value = Math.min(500000, Math.round(mRes.member.share));
+          if (mRes.member.savings > 0) document.getElementById("calc-savings").value = Math.min(500000, Math.round(mRes.member.savings));
+          updateCalculator(true);
+        }
+      });
     }
-
-    updateCalculator(true);
     [
       "calc-share",
       "calc-savings",
@@ -1151,11 +1168,14 @@
     if (!res.ok) return;
     allAnnouncements = res.announcements || [];
     renderAnnouncements();
-    C.loadNotifications();
+    C.renderNotifications(allAnnouncements);
   }
 
   async function initAnnouncements() {
-    const user = await C.initShell("announcements");
+    const [user] = await Promise.all([
+      C.initShell("announcements", { skipNotifFetch: true }),
+      refreshAnnouncements(),
+    ]);
     if (!user) return;
 
     const newBtn = document.getElementById("btn-new-announcement");
@@ -1175,7 +1195,8 @@
     document.getElementById("ann-title")?.addEventListener("input", () => C.clearFieldError("ann-title"));
     document.getElementById("ann-content")?.addEventListener("input", () => C.clearFieldError("ann-content"));
 
-    await refreshAnnouncements();
+    // Re-render once user role is guaranteed hydrated so Admin pin/delete buttons appear cleanly
+    if (allAnnouncements.length) renderAnnouncements();
 
     document.querySelectorAll("#ann-category-filter .chip-btn").forEach((chip) => {
       chip.addEventListener("click", () => {
@@ -1192,7 +1213,7 @@
       if (pinBtn) {
         const res = await C.apiSend(`/api/announcements/${pinBtn.dataset.pinAnn}/pin`, "POST", {});
         C.showToast(res.message, res.ok);
-        if (res.ok) await refreshAnnouncements();
+        if (res.ok) { C.invalidateNotificationsCache(); await refreshAnnouncements(); }
         return;
       }
       const delBtn = e.target.closest("[data-del-ann]");
@@ -1201,7 +1222,7 @@
         if (!ok) return;
         const res = await C.apiSend(`/api/announcements/${delBtn.dataset.delAnn}`, "DELETE");
         C.showToast(res.message, res.ok);
-        if (res.ok) await refreshAnnouncements();
+        if (res.ok) { C.invalidateNotificationsCache(); await refreshAnnouncements(); }
       }
     });
 
@@ -1224,6 +1245,7 @@
       C.setButtonLoading(btn, false);
       C.showToast(res.message, res.ok);
       if (res.ok) {
+        C.invalidateNotificationsCache();
         C.closeModal("ann-modal");
         await refreshAnnouncements();
       }
@@ -1366,15 +1388,14 @@
   }
 
   async function initTransactions() {
-    const user = await C.initShell("transactions");
-    if (!user) return;
+    C.paintShellFromCache("transactions");
     const sel = document.getElementById("tx-member");
     const params = new URLSearchParams(window.location.search);
     const initMid = params.get("member") || "";
 
     const load = async (pref = initMid) => {
       try {
-        await loadExecutiveState();
+        await loadExecutiveState("transactions");
         fillMemberSelect(sel, pref);
         updateTxSimulation();
       } catch {
@@ -1382,6 +1403,8 @@
       }
     };
     await load();
+    const user = C.getUser() || (await C.initShell("transactions", { deferAuthToPageData: true }));
+    if (!user) return;
     document.getElementById("btn-retry-load")?.addEventListener("click", () => load(sel?.value || initMid));
     sel?.addEventListener("change", () => { C.clearFieldError("tx-amount"); updateTxSimulation(); });
 
@@ -1453,15 +1476,14 @@
   }
 
   async function initTransfer() {
-    const user = await C.initShell("transfer");
-    if (!user) return;
+    C.paintShellFromCache("transfer");
     const fromSel = document.getElementById("tr-from");
     const toSel = document.getElementById("tr-to");
     const amtInp = document.getElementById("tr-amount");
 
     const load = async (pf = "", pt = "") => {
       try {
-        await loadExecutiveState();
+        await loadExecutiveState("transfer");
         fillMemberSelect(fromSel, pf);
         fillMemberSelect(toSel, pt);
         if (!pt && state.members.length >= 2 && toSel.value === fromSel.value) toSel.value = state.members[1].id;
@@ -1471,6 +1493,8 @@
       }
     };
     await load();
+    const user = C.getUser() || (await C.initShell("transfer", { deferAuthToPageData: true }));
+    if (!user) return;
     document.getElementById("btn-retry-load")?.addEventListener("click", () => load(fromSel.value, toSel.value));
     [fromSel, toSel].forEach((s) => s?.addEventListener("change", () => { C.clearFieldError("tr-to"); C.clearFieldError("tr-amount"); updateTransferPreview(); }));
     document.getElementById("btn-swap-accounts")?.addEventListener("click", () => {
@@ -1528,11 +1552,10 @@
   }
 
   async function initReturns() {
-    const user = await C.initShell("returns");
-    if (!user) return;
+    C.paintShellFromCache("returns");
     const load = async () => {
       try {
-        await loadExecutiveState();
+        await loadExecutiveState("returns");
         document.getElementById("ret-member-count").textContent = `${C.fmtInt(state.summary.member_count || 0)} คน`;
         if (state.settings) {
           document.getElementById("ret-div").value = state.settings.default_div_rate ?? 5;
@@ -1544,6 +1567,8 @@
       }
     };
     await load();
+    const user = C.getUser() || (await C.initShell("returns", { deferAuthToPageData: true }));
+    if (!user) return;
     document.getElementById("btn-retry-load")?.addEventListener("click", load);
     ["ret-div", "ret-int"].forEach((id) => {
       document.getElementById(id)?.addEventListener("input", () => { C.clearFieldError(id); renderReturnsEstimator(); });
@@ -1629,9 +1654,8 @@
   }
 
   async function initHistory() {
-    const user = await C.initShell("history");
+    const [user] = await Promise.all([C.initShell("history"), fetchAndRenderHistory()]);
     if (!user) return;
-    await fetchAndRenderHistory();
 
     document.getElementById("filter-action")?.addEventListener("change", fetchAndRenderHistory);
     document.getElementById("filter-limit")?.addEventListener("change", fetchAndRenderHistory);

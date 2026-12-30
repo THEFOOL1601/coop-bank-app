@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import gzip
 import io
 import json
 import math
@@ -19,6 +20,17 @@ TEMPLATES_DIR = os.path.join(PROJECT_ROOT, "templates")
 STATIC_DIR = os.path.join(PROJECT_ROOT, "static")
 SECRET_PATH = os.path.join(PROJECT_ROOT, "data", ".secret_key")
 MAX_BODY_BYTES = 1_048_576  # 1 MB
+STATIC_CACHE_CONTROL = "public, max-age=86400, stale-while-revalidate=604800"
+GZIP_MIN_BYTES = 1024
+COMPRESSIBLE_TYPES = (
+    "text/",
+    "application/javascript",
+    "application/json",
+    "image/svg+xml",
+)
+
+# In-memory cache for static/template files keyed by path -> (mtime_ns, size, raw, gz, etag)
+_FILE_CACHE: dict[str, tuple[int, int, bytes, bytes | None, str]] = {}
 
 # Protected HTML pages -> (template filename, allowed roles)
 PROTECTED_PAGES: dict[str, tuple[str, tuple[str, ...]]] = {
@@ -76,31 +88,65 @@ def _home_for_role(role: str) -> str:
 
 
 class CoopRequestHandler(BaseHTTPRequestHandler):
+    def _client_accepts_gzip(self) -> bool:
+        enc = self.headers.get("Accept-Encoding", "")
+        return "gzip" in enc.lower()
+
+    @staticmethod
+    def _is_compressible(content_type: str) -> bool:
+        base = content_type.split(";", 1)[0].strip().lower()
+        return any(base.startswith(p) for p in COMPRESSIBLE_TYPES)
+
     def _send_bytes(
         self,
         payload: bytes,
         content_type: str,
         status: int = HTTPStatus.OK,
         extra_headers: dict[str, str] | None = None,
+        cache_control: str = "no-store",
+        precompressed_gzip: bytes | None = None,
+        allow_gzip: bool = True,
     ) -> None:
+        body = payload
+        use_gzip = False
+        if (
+            allow_gzip
+            and status != HTTPStatus.NOT_MODIFIED
+            and len(payload) >= GZIP_MIN_BYTES
+            and self._is_compressible(content_type)
+            and self._client_accepts_gzip()
+        ):
+            compressed = (
+                precompressed_gzip
+                if precompressed_gzip is not None
+                else gzip.compress(payload, compresslevel=6)
+            )
+            if len(compressed) < len(payload):
+                body = compressed
+                use_gzip = True
+
         self.send_response(status)
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(payload)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", cache_control)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "SAMEORIGIN")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         if extra_headers:
             for k, v in extra_headers.items():
                 self.send_header(k, v)
         self.end_headers()
-        self.wfile.write(payload)
+        if body:
+            self.wfile.write(body)
 
     def _send_redirect(self, location: str, extra_headers: dict[str, str] | None = None) -> None:
         headers = {"Location": location}
         if extra_headers:
             headers.update(extra_headers)
-        self._send_bytes(b"", "text/plain; charset=utf-8", HTTPStatus.FOUND, headers)
+        self._send_bytes(b"", "text/plain; charset=utf-8", HTTPStatus.FOUND, headers, allow_gzip=False)
 
     def _send_json(
         self,
@@ -108,7 +154,7 @@ class CoopRequestHandler(BaseHTTPRequestHandler):
         status: int = HTTPStatus.OK,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
-        raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         self._send_bytes(raw, "application/json; charset=utf-8", status, extra_headers)
 
     def _send_csv(self, filename: str, headers: list[str], rows: list[list]) -> None:
@@ -125,7 +171,30 @@ class CoopRequestHandler(BaseHTTPRequestHandler):
             extra_headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
 
-    def _send_file(self, file_path: str, status: int = HTTPStatus.OK) -> None:
+    def _load_cached_file(
+        self, file_path: str, content_type: str
+    ) -> tuple[bytes, bytes | None, str]:
+        st = os.stat(file_path)
+        cached = _FILE_CACHE.get(file_path)
+        if cached and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
+            return cached[2], cached[3], cached[4]
+        with open(file_path, "rb") as f:
+            raw = f.read()
+        gz = (
+            gzip.compress(raw, compresslevel=6)
+            if len(raw) >= GZIP_MIN_BYTES and self._is_compressible(content_type)
+            else None
+        )
+        etag = f'W/"{st.st_mtime_ns:x}-{st.st_size:x}"'
+        _FILE_CACHE[file_path] = (st.st_mtime_ns, st.st_size, raw, gz, etag)
+        return raw, gz, etag
+
+    def _send_file(
+        self,
+        file_path: str,
+        status: int = HTTPStatus.OK,
+        is_static: bool = False,
+    ) -> None:
         if not os.path.isfile(file_path):
             self._send_json(
                 {"ok": False, "message": "ไม่พบทรัพยากรที่ร้องขอ", "error_code": "NOT_FOUND"},
@@ -140,8 +209,43 @@ class CoopRequestHandler(BaseHTTPRequestHandler):
             "image/svg+xml",
         ):
             content_type += "; charset=utf-8"
-        with open(file_path, "rb") as f:
-            self._send_bytes(f.read(), content_type, status)
+
+        raw, gz, etag = self._load_cached_file(file_path, content_type)
+
+        if is_static:
+            if self.headers.get("If-None-Match") == etag:
+                self._send_bytes(
+                    b"",
+                    content_type,
+                    HTTPStatus.NOT_MODIFIED,
+                    extra_headers={
+                        "ETag": etag,
+                        "CDN-Cache-Control": STATIC_CACHE_CONTROL,
+                    },
+                    cache_control=STATIC_CACHE_CONTROL,
+                    allow_gzip=False,
+                )
+                return
+            self._send_bytes(
+                raw,
+                content_type,
+                status,
+                extra_headers={
+                    "ETag": etag,
+                    "CDN-Cache-Control": STATIC_CACHE_CONTROL,
+                },
+                cache_control=STATIC_CACHE_CONTROL,
+                precompressed_gzip=gz,
+            )
+            return
+
+        self._send_bytes(
+            raw,
+            content_type,
+            status,
+            cache_control="no-store",
+            precompressed_gzip=gz,
+        )
 
     def _current_user(self) -> dict | None:
         token = sessions.extract_cookie_token(self.headers.get("Cookie"))
@@ -286,7 +390,7 @@ class CoopRequestHandler(BaseHTTPRequestHandler):
             full_path = os.path.abspath(os.path.join(static_root, rel_path))
             try:
                 if os.path.commonpath([full_path, static_root]) == static_root:
-                    self._send_file(full_path)
+                    self._send_file(full_path, is_static=True)
                     return
             except ValueError:
                 pass
@@ -324,24 +428,29 @@ class CoopRequestHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/auth/me":
-            user = self._current_user()
+            with db._connect():
+                user = self._current_user()
+                settings = db.get_settings()
+                anns = db.list_announcements(limit=5) if user else []
             self._send_json(
                 {
                     "ok": True,
                     "authenticated": user is not None,
                     "user": user,
                     "backend": db.backend_label,
-                    "settings": db.get_settings(),
+                    "settings": settings,
+                    "announcements": anns,
                 }
             )
             return
 
         # Executive State (Admin & Staff only)
         if path == "/api/state":
-            user = self._require_api_auth(("admin", "staff"))
-            if not user:
-                return
-            state = db.get_state()
+            with db._connect():
+                user = self._require_api_auth(("admin", "staff"))
+                if not user:
+                    return
+                state = db.get_state()
             state["ok"] = True
             state["user"] = user
             self._send_json(state)
@@ -349,19 +458,20 @@ class CoopRequestHandler(BaseHTTPRequestHandler):
 
         # Member Self-Service Portal Data
         if path == "/api/portal":
-            user = self._require_api_auth(("member", "admin", "staff"))
-            if not user:
-                return
-            qs = parse_qs(parsed.query)
-            req_mid = qs.get("member", [""])[0].strip()
-            if user["role"] == "member":
-                target_mid = user.get("member_id")
-            else:
-                target_mid = req_mid or user.get("member_id")
-                if not target_mid:
-                    all_m = db.get_all_members()
-                    target_mid = all_m[0].id if all_m else None
-            portal = db.get_portal_data(target_mid)
+            with db._connect():
+                user = self._require_api_auth(("member", "admin", "staff"))
+                if not user:
+                    return
+                qs = parse_qs(parsed.query)
+                req_mid = qs.get("member", [""])[0].strip()
+                if user["role"] == "member":
+                    target_mid = user.get("member_id")
+                else:
+                    target_mid = req_mid or user.get("member_id")
+                    if not target_mid:
+                        all_m = db.get_all_members()
+                        target_mid = all_m[0].id if all_m else None
+                portal = db.get_portal_data(target_mid)
             portal["ok"] = True
             portal["user"] = user
             self._send_json(portal)
@@ -369,63 +479,63 @@ class CoopRequestHandler(BaseHTTPRequestHandler):
 
         # Transactions list (Member sees ONLY own transactions)
         if path == "/api/transactions":
-            user = self._require_api_auth(("admin", "staff", "member"))
-            if not user:
-                return
-            qs = parse_qs(parsed.query)
-            action_type = qs.get("action", [""])[0].strip()
-            search = qs.get("q", [""])[0].strip()
-            try:
-                limit = min(500, max(1, int(qs.get("limit", ["100"])[0])))
-            except ValueError:
-                limit = 100
-
-            if user["role"] == "member":
-                if not user.get("member_id"):
-                    self._send_json({"ok": True, "transactions": []})
+            with db._connect():
+                user = self._require_api_auth(("admin", "staff", "member"))
+                if not user:
                     return
-                txs = db.get_transactions(
-                    limit=limit,
-                    action_type=action_type,
-                    search=search,
-                    member_scope=user["member_id"],
-                )
-            else:
-                txs = db.get_transactions(
-                    limit=limit, action_type=action_type, search=search
-                )
+                qs = parse_qs(parsed.query)
+                action_type = qs.get("action", [""])[0].strip()
+                search = qs.get("q", [""])[0].strip()
+                try:
+                    limit = min(500, max(1, int(qs.get("limit", ["100"])[0])))
+                except ValueError:
+                    limit = 100
+
+                if user["role"] == "member":
+                    if not user.get("member_id"):
+                        self._send_json({"ok": True, "transactions": []})
+                        return
+                    txs = db.get_transactions(
+                        limit=limit,
+                        action_type=action_type,
+                        search=search,
+                        member_scope=user["member_id"],
+                    )
+                else:
+                    txs = db.get_transactions(
+                        limit=limit, action_type=action_type, search=search
+                    )
             self._send_json({"ok": True, "transactions": txs})
             return
 
         # Announcements & Settings (All authenticated roles)
         if path == "/api/announcements":
-            user = self._require_api_auth(("admin", "staff", "member"))
-            if not user:
-                return
-            self._send_json({"ok": True, "announcements": db.list_announcements()})
+            with db._connect():
+                user = self._require_api_auth(("admin", "staff", "member"))
+                if not user:
+                    return
+                anns = db.list_announcements()
+            self._send_json({"ok": True, "announcements": anns})
             return
 
         if path == "/api/settings":
-            user = self._require_api_auth(("admin", "staff", "member"))
-            if not user:
-                return
-            self._send_json({"ok": True, "settings": db.get_settings()})
+            with db._connect():
+                user = self._require_api_auth(("admin", "staff", "member"))
+                if not user:
+                    return
+                settings = db.get_settings()
+            self._send_json({"ok": True, "settings": settings})
             return
 
         # Admin Users list
         if path == "/api/users":
-            user = self._require_api_auth(("admin",))
-            if not user:
-                return
-            self._send_json(
-                {
-                    "ok": True,
-                    "users": db.list_users(),
-                    "members": [
-                        {"id": m.id, "name": m.name} for m in db.get_all_members()
-                    ],
-                }
-            )
+            with db._connect():
+                user = self._require_api_auth(("admin",))
+                if not user:
+                    return
+                users = db.list_users()
+                members = [{"id": m.id, "name": m.name} for m in db.get_all_members()]
+            self._send_json({"ok": True, "users": users, "members": members})
             return
 
         # Exports (RBAC enforced)
@@ -592,24 +702,25 @@ class CoopRequestHandler(BaseHTTPRequestHandler):
             and parts[1] == "members"
             and parts[3] == "transactions"
         ):
-            user = self._require_api_auth(("admin", "staff", "member"))
-            if not user:
-                return
-            mid = unquote(parts[2])
-            if user["role"] == "member" and user.get("member_id") != mid:
-                self._send_json(
-                    {"ok": False, "message": "คุณไม่มีสิทธิ์ดูประวัติบัญชีของสมาชิกท่านอื่น", "error_code": "FORBIDDEN"},
-                    HTTPStatus.FORBIDDEN,
-                )
-                return
-            member = db.get_member(mid)
-            if not member:
-                self._send_json(
-                    {"ok": False, "message": f"ไม่พบสมาชิกหมายเลข '{mid}'", "error_code": "NOT_FOUND"},
-                    HTTPStatus.NOT_FOUND,
-                )
-                return
-            txs = db.get_transactions(limit=200, member_scope=mid)
+            with db._connect():
+                user = self._require_api_auth(("admin", "staff", "member"))
+                if not user:
+                    return
+                mid = unquote(parts[2])
+                if user["role"] == "member" and user.get("member_id") != mid:
+                    self._send_json(
+                        {"ok": False, "message": "คุณไม่มีสิทธิ์ดูประวัติบัญชีของสมาชิกท่านอื่น", "error_code": "FORBIDDEN"},
+                        HTTPStatus.FORBIDDEN,
+                    )
+                    return
+                member = db.get_member(mid)
+                if not member:
+                    self._send_json(
+                        {"ok": False, "message": f"ไม่พบสมาชิกหมายเลข '{mid}'", "error_code": "NOT_FOUND"},
+                        HTTPStatus.NOT_FOUND,
+                    )
+                    return
+                txs = db.get_transactions(limit=200, member_scope=mid)
             self._send_json(
                 {"ok": True, "member": member.to_dict(), "transactions": txs}
             )

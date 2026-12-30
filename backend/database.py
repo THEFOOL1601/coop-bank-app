@@ -4,6 +4,7 @@ import math
 import os
 import sqlite3
 import threading
+import time
 from contextlib import contextmanager
 from datetime import datetime
 
@@ -19,6 +20,9 @@ ENV_PATH = os.path.join(PROJECT_ROOT, ".env")
 MAX_ID_LENGTH = 64
 MAX_NAME_LENGTH = 255
 VALID_CATEGORIES = ("ประกาศทั่วไป", "ปันผล/ดอกเบี้ย", "โปรโมชันสินเชื่อ", "แจ้งปิดปรับปรุง")
+SETTINGS_CACHE_TTL = 30.0
+USER_CACHE_TTL = 10.0
+PG_IDLE_PING_SECONDS = 25.0
 
 
 def _is_finite(val: float) -> bool:
@@ -60,11 +64,17 @@ class CoopDatabase:
             else os.environ.get("DATABASE_URL", "").strip()
         )
         self.db_path = db_path
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.is_postgres = self.database_url.startswith(
             ("postgres://", "postgresql://")
         )
         self._pg_driver = None
+        self._pg_conn = None
+        self._pg_last_used = 0.0
+        self._active_conn = None
+        self._conn_depth = 0
+        self._settings_cache: tuple[float, dict] | None = None
+        self._user_cache: dict[int, tuple[float, dict]] = {}
 
         if self.is_postgres:
             if self.database_url.startswith("postgres://"):
@@ -79,8 +89,27 @@ class CoopDatabase:
                 self.backend_label = "SQLite (data/coop_bank.db)"
             os.makedirs(os.path.dirname(os.path.abspath(self.db_path)), exist_ok=True)
 
-        self._init_db()
-        self._seed_defaults()
+        skip_init = os.environ.get("COOP_SKIP_INIT", "").strip() == "1"
+        force_init = os.environ.get("COOP_FORCE_INIT", "").strip() == "1"
+        is_vercel_pg = bool(os.environ.get("VERCEL")) and self.is_postgres
+        if not skip_init and (force_init or not is_vercel_pg):
+            self._init_db()
+            self._seed_defaults()
+
+    def clear_caches(self) -> None:
+        with self.lock:
+            self._settings_cache = None
+            self._user_cache.clear()
+
+    def close(self) -> None:
+        with self.lock:
+            if self._pg_conn is not None:
+                try:
+                    self._pg_conn.close()
+                except Exception:
+                    pass
+                self._pg_conn = None
+                self._pg_last_used = 0.0
 
     @staticmethod
     def _import_pg_driver():
@@ -105,48 +134,117 @@ class CoopDatabase:
     def _ph(self) -> str:
         return "%s" if self.is_postgres else "?"
 
+    def _open_pg_connection(self):
+        driver_name, mod, row_helper = self._pg_driver
+        pg_kwargs = {"connect_timeout": 8}
+        is_local_pg = any(
+            h in self.database_url for h in ("localhost", "127.0.0.1")
+        )
+        if "sslmode=" not in self.database_url and not is_local_pg:
+            pg_kwargs["sslmode"] = "require"
+        if driver_name == "psycopg":
+            # Disable server-side prepared statements for Supabase PgBouncer / Transaction Pooler compatibility
+            return mod.connect(
+                self.database_url,
+                row_factory=row_helper,
+                prepare_threshold=None,
+                **pg_kwargs,
+            )
+        return mod.connect(
+            self.database_url, cursor_factory=row_helper, **pg_kwargs
+        )
+
+    def _get_or_open_pg_conn(self):
+        conn = self._pg_conn
+        if conn is not None:
+            is_closed = bool(getattr(conn, "closed", False)) or bool(
+                getattr(conn, "broken", False)
+            )
+            if is_closed:
+                self._pg_conn = None
+                conn = None
+            elif (time.monotonic() - self._pg_last_used) > PG_IDLE_PING_SECONDS:
+                # Lightweight liveness probe only after idle window
+                try:
+                    cur = conn.cursor()
+                    cur.execute("SELECT 1")
+                    cur.fetchone()
+                    cur.close()
+                    conn.commit()
+                    self._pg_last_used = time.monotonic()
+                except Exception:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                    self._pg_conn = None
+                    conn = None
+
+        if conn is None:
+            conn = self._open_pg_connection()
+            self._pg_conn = conn
+            self._pg_last_used = time.monotonic()
+        return conn
+
+    def _drop_pg_conn(self) -> None:
+        if self._pg_conn is not None:
+            try:
+                self._pg_conn.close()
+            except Exception:
+                pass
+            self._pg_conn = None
+            self._pg_last_used = 0.0
+
     @contextmanager
     def _connect(self):
-        if self.is_postgres:
-            driver_name, mod, row_helper = self._pg_driver
-            pg_kwargs = {}
-            is_local_pg = any(
-                h in self.database_url for h in ("localhost", "127.0.0.1")
-            )
-            if "sslmode=" not in self.database_url and not is_local_pg:
-                pg_kwargs["sslmode"] = "require"
-            if driver_name == "psycopg":
-                # Disable server-side prepared statements for Supabase PgBouncer / Transaction Pooler compatibility
-                conn = mod.connect(
-                    self.database_url,
-                    row_factory=row_helper,
-                    prepare_threshold=None,
-                    **pg_kwargs,
-                )
+        with self.lock:
+            # Re-entrant reuse for composite methods (get_state, get_portal_data, etc.)
+            if self._active_conn is not None:
+                self._conn_depth += 1
+                try:
+                    yield self._active_conn
+                finally:
+                    self._conn_depth -= 1
+                return
+
+            if self.is_postgres:
+                conn = self._get_or_open_pg_conn()
+                self._active_conn = conn
+                self._conn_depth = 1
+                try:
+                    yield conn
+                    conn.commit()
+                    self._pg_last_used = time.monotonic()
+                except Exception:
+                    try:
+                        conn.rollback()
+                    except Exception:
+                        self._drop_pg_conn()
+                    else:
+                        if bool(getattr(conn, "closed", False)) or bool(
+                            getattr(conn, "broken", False)
+                        ):
+                            self._drop_pg_conn()
+                    raise
+                finally:
+                    self._active_conn = None
+                    self._conn_depth = 0
             else:
-                conn = mod.connect(
-                    self.database_url, cursor_factory=row_helper, **pg_kwargs
-                )
-            try:
-                yield conn
-                conn.commit()
-            except Exception:
-                conn.rollback()
-                raise
-            finally:
-                conn.close()
-        else:
-            conn = sqlite3.connect(self.db_path)
-            conn.row_factory = sqlite3.Row
-            conn.execute("PRAGMA foreign_keys = ON;")
-            try:
-                yield conn
-                conn.commit()
-            except Exception:
-                conn.rollback()
-                raise
-            finally:
-                conn.close()
+                conn = sqlite3.connect(self.db_path, timeout=15.0)
+                conn.row_factory = sqlite3.Row
+                conn.execute("PRAGMA foreign_keys = ON;")
+                self._active_conn = conn
+                self._conn_depth = 1
+                try:
+                    yield conn
+                    conn.commit()
+                except Exception:
+                    conn.rollback()
+                    raise
+                finally:
+                    self._active_conn = None
+                    self._conn_depth = 0
+                    conn.close()
 
     def _exec(self, conn, sql: str, params: tuple | list = ()):
         if self.is_postgres:
@@ -169,6 +267,11 @@ class CoopDatabase:
                         cur.execute(stmt)
                 cur.close()
             else:
+                try:
+                    conn.execute("PRAGMA journal_mode = WAL;")
+                    conn.execute("PRAGMA synchronous = NORMAL;")
+                except sqlite3.Error:
+                    pass
                 conn.executescript(schema_sql)
 
     def _seed_defaults(self) -> None:
@@ -310,14 +413,26 @@ class CoopDatabase:
             return True, "เข้าสู่ระบบสำเร็จ", self._row_to_user(row)
 
     def get_user_by_id(self, uid: int) -> dict | None:
-        ph = self._ph
-        with self.lock, self._connect() as conn:
-            row = self._exec(
-                conn,
-                f"SELECT id, username, full_name, role, member_id, is_active, created_at FROM users WHERE id = {ph}",
-                (int(uid),),
-            ).fetchone()
-            return self._row_to_user(row) if row else None
+        uid_int = int(uid)
+        now = time.monotonic()
+        with self.lock:
+            cached = self._user_cache.get(uid_int)
+            if cached and (now - cached[0]) < USER_CACHE_TTL:
+                return dict(cached[1])
+
+            ph = self._ph
+            with self._connect() as conn:
+                row = self._exec(
+                    conn,
+                    f"SELECT id, username, full_name, role, member_id, is_active, created_at FROM users WHERE id = {ph}",
+                    (uid_int,),
+                ).fetchone()
+                if not row:
+                    self._user_cache.pop(uid_int, None)
+                    return None
+                user = self._row_to_user(row)
+                self._user_cache[uid_int] = (time.monotonic(), user)
+                return dict(user)
 
     def list_users(self) -> list[dict]:
         with self.lock, self._connect() as conn:
@@ -467,6 +582,7 @@ class CoopDatabase:
                     """,
                     (fname, role, mid, active_val, int(uid)),
                 )
+            self._user_cache.pop(int(uid), None)
             return True, f"อัปเดตข้อมูลผู้ใช้ '{row['username']}' เรียบร้อยแล้ว", "OK"
 
     def delete_user(self, uid: int, acting_user_id: int | None = None) -> tuple[bool, str, str]:
@@ -494,6 +610,7 @@ class CoopDatabase:
                     return False, "ไม่สามารถลบผู้ดูแลระบบคนสุดท้ายได้", "CONFLICT"
 
             self._exec(conn, f"DELETE FROM users WHERE id = {ph}", (int(uid),))
+            self._user_cache.pop(int(uid), None)
             return True, f"ลบบัญชีผู้ใช้ '{row['username']}' เรียบร้อยแล้ว", "OK"
 
     def self_register_member_user(
@@ -645,15 +762,21 @@ class CoopDatabase:
             return True, "ลบประกาศเรียบร้อยแล้ว", "OK"
 
     def get_settings(self) -> dict:
-        with self.lock, self._connect() as conn:
-            rows = self._exec(conn, "SELECT key, value FROM coop_settings").fetchall()
-            raw = {r["key"]: r["value"] for r in rows}
-            return {
-                "coop_name": raw.get("coop_name", "CoopBank สหกรณ์ออมทรัพย์"),
-                "default_div_rate": float(raw.get("default_div_rate", "5.0")),
-                "default_int_rate": float(raw.get("default_int_rate", "2.0")),
-                "loan_ceiling_ratio": 0.9,
-            }
+        now = time.monotonic()
+        with self.lock:
+            if self._settings_cache and (now - self._settings_cache[0]) < SETTINGS_CACHE_TTL:
+                return dict(self._settings_cache[1])
+            with self._connect() as conn:
+                rows = self._exec(conn, "SELECT key, value FROM coop_settings").fetchall()
+                raw = {r["key"]: r["value"] for r in rows}
+                settings = {
+                    "coop_name": raw.get("coop_name", "CoopBank สหกรณ์ออมทรัพย์"),
+                    "default_div_rate": float(raw.get("default_div_rate", "5.0")),
+                    "default_int_rate": float(raw.get("default_int_rate", "2.0")),
+                    "loan_ceiling_ratio": 0.9,
+                }
+                self._settings_cache = (time.monotonic(), settings)
+                return dict(settings)
 
     def update_settings(
         self, coop_name: str, default_div_rate: float, default_int_rate: float
@@ -694,6 +817,7 @@ class CoopDatabase:
                         f"INSERT INTO coop_settings (key, value, updated_at) VALUES ({ph}, {ph}, {ph})",
                         (k, v, now),
                     )
+            self._settings_cache = None
             return True, "บันทึกการตั้งค่านโยบายสหกรณ์เรียบร้อยแล้ว", "OK"
 
     # ======================================================================
@@ -871,46 +995,73 @@ class CoopDatabase:
                 "created_at": row["created_at"],
             }
 
-    def get_state(self) -> dict:
+    @staticmethod
+    def _summarize_members(members: list[CoopMember]) -> dict:
+        total_share = round(sum(m.share for m in members), 2)
+        total_savings = round(sum(m.savings for m in members), 2)
+        total_loan = round(sum(m.loan for m in members), 2)
+        total_assets = round(total_share + total_savings, 2)
+        credit_capacity = round(max(0.0, (total_share * 0.9) - total_loan), 2)
+        loan_utilization = (
+            round((total_loan / (total_share * 0.9)) * 100.0, 1)
+            if total_share > 0
+            else 0.0
+        )
         return {
-            "backend": self.backend_label,
-            "members": [m.to_dict() for m in self.get_all_members()],
-            "summary": self.get_summary(),
-            "analytics": self.get_analytics(),
-            "transactions": self.get_transactions(limit=20),
-            "announcements": self.list_announcements(limit=5),
-            "settings": self.get_settings(),
+            "member_count": len(members),
+            "total_share": total_share,
+            "total_savings": total_savings,
+            "total_loan": total_loan,
+            "total_assets": total_assets,
+            "credit_capacity": credit_capacity,
+            "loan_utilization_pct": loan_utilization,
         }
+
+    def get_state(self) -> dict:
+        with self.lock, self._connect():
+            members = self.get_all_members()
+            return {
+                "backend": self.backend_label,
+                "members": [m.to_dict() for m in members],
+                "summary": self._summarize_members(members),
+                "analytics": self.get_analytics(),
+                "transactions": self.get_transactions(limit=20),
+                "announcements": self.list_announcements(limit=5),
+                "settings": self.get_settings(),
+            }
 
     def get_portal_data(self, member_id: str | None) -> dict:
-        member = self.get_member(member_id) if member_id else None
-        txs = (
-            self.get_transactions(limit=100, member_scope=member.id)
-            if member
-            else []
-        )
-        recipients = (
-            self.get_recipients_for_member(member.id) if member else []
-        )
-        return {
-            "backend": self.backend_label,
-            "member": member.to_dict() if member else None,
-            "transactions": txs,
-            "recipients": recipients,
-            "announcements": self.list_announcements(limit=6),
-            "settings": self.get_settings(),
-        }
+        with self.lock, self._connect():
+            member = self.get_member(member_id) if member_id else None
+            txs = (
+                self.get_transactions(limit=100, member_scope=member.id)
+                if member
+                else []
+            )
+            recipients = (
+                self.get_recipients_for_member(member.id) if member else []
+            )
+            return {
+                "backend": self.backend_label,
+                "member": member.to_dict() if member else None,
+                "transactions": txs,
+                "recipients": recipients,
+                "announcements": self.list_announcements(limit=6),
+                "settings": self.get_settings(),
+            }
 
     def get_backup_snapshot(self) -> dict:
-        return {
-            "exported_at": self._now(),
-            "backend": self.backend_label,
-            "settings": self.get_settings(),
-            "summary": self.get_summary(),
-            "members": [m.to_dict() for m in self.get_all_members()],
-            "transactions": self.get_transactions(limit=1000),
-            "announcements": self.list_announcements(limit=200),
-        }
+        with self.lock, self._connect():
+            members = self.get_all_members()
+            return {
+                "exported_at": self._now(),
+                "backend": self.backend_label,
+                "settings": self.get_settings(),
+                "summary": self._summarize_members(members),
+                "members": [m.to_dict() for m in members],
+                "transactions": self.get_transactions(limit=1000),
+                "announcements": self.list_announcements(limit=200),
+            }
 
     def register_member(
         self, mid: str, name: str, share: float, savings: float

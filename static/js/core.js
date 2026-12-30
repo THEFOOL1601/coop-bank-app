@@ -55,8 +55,97 @@
   let globalHandlersBound = false;
   let currentUser = null;
   let currentSettings = {};
+  let shellRenderedForPage = null;
+  let shellListenersBound = false;
+  let prefetchBound = false;
+  const prefetchedUrls = new Set();
+  const SHELL_CACHE_KEY = "coop_shell_v2";
+  const SHELL_CACHE_TTL_MS = 45_000;
   const chartInstances = {};
   const animFrames = new WeakMap();
+
+  function readShellCache() {
+    try {
+      const raw = sessionStorage.getItem(SHELL_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.user || typeof parsed.ts !== "number") return null;
+      if (Date.now() - parsed.ts > SHELL_CACHE_TTL_MS) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeShellCache(patch) {
+    try {
+      const prev = readShellCache() || {};
+      const next = {
+        user: patch.user !== undefined ? patch.user : prev.user,
+        backend: patch.backend !== undefined ? patch.backend : prev.backend,
+        settings: patch.settings !== undefined ? patch.settings : prev.settings,
+        announcements:
+          patch.announcements !== undefined ? patch.announcements : prev.announcements,
+        ts: Date.now(),
+      };
+      if (next.user) {
+        sessionStorage.setItem(SHELL_CACHE_KEY, JSON.stringify(next));
+      }
+    } catch {
+      // ignore storage quota / private mode
+    }
+  }
+
+  function clearShellCache() {
+    try {
+      sessionStorage.removeItem(SHELL_CACHE_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
+  function invalidateNotificationsCache() {
+    try {
+      const prev = readShellCache();
+      if (prev) {
+        delete prev.announcements;
+        prev.ts = Date.now();
+        sessionStorage.setItem(SHELL_CACHE_KEY, JSON.stringify(prev));
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  function prefetchRoute(href) {
+    if (!href || !href.startsWith("/") || href.startsWith("/api/")) return;
+    if (href === window.location.pathname) return;
+    if (prefetchedUrls.has(href)) return;
+    const conn = navigator.connection;
+    if (conn && (conn.saveData || conn.effectiveType === "2g" || conn.effectiveType === "slow-2g")) {
+      return;
+    }
+    prefetchedUrls.add(href);
+    const link = document.createElement("link");
+    link.rel = "prefetch";
+    link.href = href;
+    link.as = "document";
+    document.head.appendChild(link);
+  }
+
+  function setupLinkPrefetch() {
+    if (prefetchBound) return;
+    prefetchBound = true;
+    const onHint = (e) => {
+      const anchor = e.target instanceof Element ? e.target.closest("a[href]") : null;
+      if (!anchor) return;
+      if (!anchor.closest(".sidebar-nav, .quick-actions, .header-actions")) return;
+      const href = anchor.getAttribute("href");
+      if (href) prefetchRoute(href);
+    };
+    document.addEventListener("pointerenter", onHint, true);
+    document.addEventListener("focusin", onHint, true);
+  }
 
   const fmt = (n) =>
     Number(n || 0).toLocaleString("th-TH", {
@@ -582,157 +671,20 @@
     return items;
   }
 
-  async function initShell(pageKey) {
-    bindGlobalModalHandlers();
-    ensureSharedModals();
-
-    const auth = await apiGet("/api/auth/me");
-    if (!auth.ok || !auth.authenticated || !auth.user) {
-      window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
-      return null;
-    }
-
-    currentUser = auth.user;
-    currentSettings = auth.settings || {};
-    const coopName = currentSettings.coop_name || "CoopBank สหกรณ์ออมทรัพย์";
-
-    const sidebar = document.getElementById("app-sidebar");
-    if (sidebar) {
-      const homeHref = currentUser.role === "member" ? "/portal" : "/";
-      const navHtml = buildNavItems(currentUser.role)
-        .map((item) => {
-          if (item.section) {
-            return `<div class="nav-section-label">${escapeHtml(item.section)}</div>`;
-          }
-          const active = item.page === pageKey ? " active" : "";
-          const aria = item.page === pageKey ? ' aria-current="page"' : "";
-          return `<a class="nav-item${active}" href="${item.href}"${aria}>${item.icon}<span>${escapeHtml(item.label)}</span></a>`;
-        })
-        .join("");
-
-      sidebar.innerHTML = `
-        <a class="sidebar-brand" href="${homeHref}">
-          <span class="brand-mark">${ICONS.bank}</span>
-          <span class="brand-text">
-            <span class="brand-name">CoopBank</span>
-            <span class="brand-sub" id="brand-coop-name">${escapeHtml(coopName)}</span>
-          </span>
-        </a>
-        <nav class="sidebar-nav" aria-label="เมนูนำทางหลัก">${navHtml}</nav>
-        <div class="sidebar-footer">
-          <div class="db-status" title="สถานะการเชื่อมต่อฐานข้อมูล">
-            <span class="status-dot" id="db-status-dot" aria-hidden="true"></span>
-            <span class="db-status-text" id="db-backend-badge">${escapeHtml(auth.backend || "SQLite")}</span>
-          </div>
-          <button type="button" class="btn btn-secondary btn-sm btn-full" id="btn-sidebar-logout" style="background:rgba(255,255,255,0.08);color:#f8fafc;border-color:rgba(255,255,255,0.16);">
-            ${ICONS.logout}<span>ออกจากระบบ</span>
-          </button>
-        </div>`;
-    }
-
-    const topbar = document.getElementById("app-topbar");
-    if (topbar) {
-      const initials = (currentUser.full_name || currentUser.username || "U").slice(0, 2).toUpperCase();
-      const roleLabel = ROLE_LABELS[currentUser.role] || currentUser.role;
-      const isDark = getTheme() === "dark";
-      topbar.innerHTML = `
-        <div class="topbar-left">
-          <button type="button" class="menu-toggle" id="menu-toggle" aria-label="เปิดเมนูนำทาง" aria-expanded="false" aria-controls="app-sidebar">
-            ${ICONS.menu}
-          </button>
-          <span class="topbar-crumb">${escapeHtml(PAGE_TITLES[pageKey] || "CoopBank")}</span>
-        </div>
-        <div class="topbar-right">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-start-tour" title="เริ่มทัวร์แนะนำการใช้งานทีละขั้น" style="min-height:40px;padding:0 12px;">
-            ${ICONS.compass}<span class="tour-btn-label">เริ่มทัวร์แนะนำ</span>
-          </button>
-          <button type="button" class="icon-action" id="btn-theme-toggle" aria-label="${isDark ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}" title="${isDark ? "โหมดสว่าง" : "โหมดมืด"}">
-            ${isDark ? ICONS.sun : ICONS.moon}
-          </button>
-          <div class="notif-wrapper">
-            <button type="button" class="icon-action" id="btn-notif-bell" aria-label="ศูนย์แจ้งเตือนและประกาศ" aria-expanded="false">
-              ${ICONS.bell}
-              <span class="notif-badge" id="notif-badge" hidden>0</span>
-            </button>
-            <div class="notif-dropdown" id="notif-dropdown" hidden>
-              <div class="notif-head">
-                <span>ประกาศและแจ้งเตือนล่าสุด</span>
-                <a href="/announcements" style="font-size:0.78rem;">ดูทั้งหมด</a>
-              </div>
-              <ul class="notif-list" id="notif-list">
-                <li class="notif-item"><span class="notif-item-meta">กำลังโหลด...</span></li>
-              </ul>
-            </div>
-          </div>
-          <div class="user-chip" title="${escapeHtml(currentUser.username)}">
-            <span class="user-avatar" aria-hidden="true">${escapeHtml(initials)}</span>
-            <span class="user-meta">
-              <span class="user-name">${escapeHtml(currentUser.full_name)}</span>
-              <span class="user-role-tag">${escapeHtml(roleLabel)}</span>
-            </span>
-          </div>
-        </div>`;
-    }
-
-    document.getElementById("menu-toggle")?.addEventListener("click", () => {
-      const sb = document.getElementById("app-sidebar");
-      const scrim = document.getElementById("sidebar-scrim");
-      const open = sb?.classList.toggle("open");
-      scrim?.classList.toggle("open", open);
-      document.getElementById("menu-toggle")?.setAttribute("aria-expanded", open ? "true" : "false");
-    });
-    document.getElementById("sidebar-scrim")?.addEventListener("click", closeMobileSidebar);
-
-    document.getElementById("btn-theme-toggle")?.addEventListener("click", () => {
-      applyTheme(getTheme() === "dark" ? "light" : "dark");
-    });
-
-    document.getElementById("btn-start-tour")?.addEventListener("click", () => {
-      triggerTourFromCurrentPage(pageKey);
-    });
-
-    document.getElementById("btn-sidebar-logout")?.addEventListener("click", async () => {
-      await apiSend("/api/auth/logout", "POST", {});
-      window.location.href = "/login";
-    });
-
-    const bellBtn = document.getElementById("btn-notif-bell");
-    const notifDrop = document.getElementById("notif-dropdown");
-    if (bellBtn && notifDrop) {
-      bellBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const isHidden = notifDrop.hidden;
-        notifDrop.hidden = !isHidden;
-        bellBtn.setAttribute("aria-expanded", isHidden ? "true" : "false");
-      });
-      document.addEventListener("click", (e) => {
-        if (!notifDrop.hidden && !notifDrop.contains(e.target) && e.target !== bellBtn) {
-          notifDrop.hidden = true;
-          bellBtn.setAttribute("aria-expanded", "false");
-        }
-      });
-      loadNotifications();
-    }
-
-    return currentUser;
-  }
-
-  async function loadNotifications() {
-    const res = await apiGet("/api/announcements");
-    if (!res.ok) return;
-    const list = res.announcements || [];
+  function renderNotifications(list) {
+    const items = Array.isArray(list) ? list : [];
     const badge = document.getElementById("notif-badge");
     const ul = document.getElementById("notif-list");
     if (badge) {
-      badge.hidden = list.length === 0;
-      badge.textContent = String(Math.min(99, list.length));
+      badge.hidden = items.length === 0;
+      badge.textContent = String(Math.min(99, items.length));
     }
     if (ul) {
-      if (!list.length) {
+      if (!items.length) {
         ul.innerHTML = '<li class="notif-item"><span class="notif-item-meta">ยังไม่มีประกาศใหม่</span></li>';
         return;
       }
-      ul.innerHTML = list
+      ul.innerHTML = items
         .slice(0, 5)
         .map(
           (a) => `<li class="notif-item">
@@ -742,6 +694,223 @@
         )
         .join("");
     }
+  }
+
+  function renderShellChrome(pageKey, authData) {
+    if (!authData || !authData.user) return null;
+    currentUser = authData.user;
+    if (authData.settings) currentSettings = authData.settings;
+    const coopName = currentSettings.coop_name || "CoopBank สหกรณ์ออมทรัพย์";
+
+    const sidebar = document.getElementById("app-sidebar");
+    const topbar = document.getElementById("app-topbar");
+
+    if (shellRenderedForPage !== pageKey || !sidebar?.children.length) {
+      shellRenderedForPage = pageKey;
+      shellListenersBound = false;
+
+      if (sidebar) {
+        const homeHref = currentUser.role === "member" ? "/portal" : "/";
+        const navHtml = buildNavItems(currentUser.role)
+          .map((item) => {
+            if (item.section) {
+              return `<div class="nav-section-label">${escapeHtml(item.section)}</div>`;
+            }
+            const active = item.page === pageKey ? " active" : "";
+            const aria = item.page === pageKey ? ' aria-current="page"' : "";
+            return `<a class="nav-item${active}" href="${item.href}"${aria}>${item.icon}<span>${escapeHtml(item.label)}</span></a>`;
+          })
+          .join("");
+
+        sidebar.innerHTML = `
+          <a class="sidebar-brand" href="${homeHref}">
+            <span class="brand-mark">${ICONS.bank}</span>
+            <span class="brand-text">
+              <span class="brand-name">CoopBank</span>
+              <span class="brand-sub" id="brand-coop-name">${escapeHtml(coopName)}</span>
+            </span>
+          </a>
+          <nav class="sidebar-nav" aria-label="เมนูนำทางหลัก">${navHtml}</nav>
+          <div class="sidebar-footer">
+            <div class="db-status" title="สถานะการเชื่อมต่อฐานข้อมูล">
+              <span class="status-dot" id="db-status-dot" aria-hidden="true"></span>
+              <span class="db-status-text" id="db-backend-badge">${escapeHtml(authData.backend || "SQLite")}</span>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm btn-full" id="btn-sidebar-logout" style="background:rgba(255,255,255,0.08);color:#f8fafc;border-color:rgba(255,255,255,0.16);">
+              ${ICONS.logout}<span>ออกจากระบบ</span>
+            </button>
+          </div>`;
+      }
+
+      if (topbar) {
+        const initials = (currentUser.full_name || currentUser.username || "U").slice(0, 2).toUpperCase();
+        const roleLabel = ROLE_LABELS[currentUser.role] || currentUser.role;
+        const isDark = getTheme() === "dark";
+        topbar.innerHTML = `
+          <div class="topbar-left">
+            <button type="button" class="menu-toggle" id="menu-toggle" aria-label="เปิดเมนูนำทาง" aria-expanded="false" aria-controls="app-sidebar">
+              ${ICONS.menu}
+            </button>
+            <span class="topbar-crumb">${escapeHtml(PAGE_TITLES[pageKey] || "CoopBank")}</span>
+          </div>
+          <div class="topbar-right">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-start-tour" title="เริ่มทัวร์แนะนำการใช้งานทีละขั้น" style="min-height:40px;padding:0 12px;">
+              ${ICONS.compass}<span class="tour-btn-label">เริ่มทัวร์แนะนำ</span>
+            </button>
+            <button type="button" class="icon-action" id="btn-theme-toggle" aria-label="${isDark ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}" title="${isDark ? "โหมดสว่าง" : "โหมดมืด"}">
+              ${isDark ? ICONS.sun : ICONS.moon}
+            </button>
+            <div class="notif-wrapper">
+              <button type="button" class="icon-action" id="btn-notif-bell" aria-label="ศูนย์แจ้งเตือนและประกาศ" aria-expanded="false">
+                ${ICONS.bell}
+                <span class="notif-badge" id="notif-badge" hidden>0</span>
+              </button>
+              <div class="notif-dropdown" id="notif-dropdown" hidden>
+                <div class="notif-head">
+                  <span>ประกาศและแจ้งเตือนล่าสุด</span>
+                  <a href="/announcements" style="font-size:0.78rem;">ดูทั้งหมด</a>
+                </div>
+                <ul class="notif-list" id="notif-list">
+                  <li class="notif-item"><span class="notif-item-meta">กำลังโหลด...</span></li>
+                </ul>
+              </div>
+            </div>
+            <div class="user-chip" title="${escapeHtml(currentUser.username)}">
+              <span class="user-avatar" aria-hidden="true">${escapeHtml(initials)}</span>
+              <span class="user-meta">
+                <span class="user-name">${escapeHtml(currentUser.full_name)}</span>
+                <span class="user-role-tag">${escapeHtml(roleLabel)}</span>
+              </span>
+            </div>
+          </div>`;
+      }
+    } else {
+      // Lightweight in-place update when fresh server data arrives after cached instant paint
+      const coopEl = document.getElementById("brand-coop-name");
+      if (coopEl) coopEl.textContent = coopName;
+      const backendEl = document.getElementById("db-backend-badge");
+      if (backendEl && authData.backend) backendEl.textContent = authData.backend;
+    }
+
+    if (!shellListenersBound) {
+      shellListenersBound = true;
+      document.getElementById("menu-toggle")?.addEventListener("click", () => {
+        const sb = document.getElementById("app-sidebar");
+        const scrim = document.getElementById("sidebar-scrim");
+        const open = sb?.classList.toggle("open");
+        scrim?.classList.toggle("open", open);
+        document.getElementById("menu-toggle")?.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+      document.getElementById("sidebar-scrim")?.addEventListener("click", closeMobileSidebar);
+
+      document.getElementById("btn-theme-toggle")?.addEventListener("click", () => {
+        applyTheme(getTheme() === "dark" ? "light" : "dark");
+      });
+
+      document.getElementById("btn-start-tour")?.addEventListener("click", () => {
+        triggerTourFromCurrentPage(pageKey);
+      });
+
+      document.getElementById("btn-sidebar-logout")?.addEventListener("click", async () => {
+        clearShellCache();
+        await apiSend("/api/auth/logout", "POST", {});
+        window.location.href = "/login";
+      });
+
+      const bellBtn = document.getElementById("btn-notif-bell");
+      const notifDrop = document.getElementById("notif-dropdown");
+      if (bellBtn && notifDrop) {
+        bellBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const isHidden = notifDrop.hidden;
+          notifDrop.hidden = !isHidden;
+          bellBtn.setAttribute("aria-expanded", isHidden ? "true" : "false");
+        });
+        document.addEventListener("click", (e) => {
+          if (!notifDrop.hidden && !notifDrop.contains(e.target) && e.target !== bellBtn) {
+            notifDrop.hidden = true;
+            bellBtn.setAttribute("aria-expanded", "false");
+          }
+        });
+      }
+      setupLinkPrefetch();
+    }
+
+    if (Array.isArray(authData.announcements)) {
+      renderNotifications(authData.announcements);
+    }
+
+    return currentUser;
+  }
+
+  function paintShellFromCache(pageKey) {
+    bindGlobalModalHandlers();
+    ensureSharedModals();
+    const cached = readShellCache();
+    if (!cached || !cached.user) return null;
+    return renderShellChrome(pageKey, cached);
+  }
+
+  function hydrateShellFromResponse(pageKey, data) {
+    if (!data || !data.user) return currentUser;
+    bindGlobalModalHandlers();
+    ensureSharedModals();
+    writeShellCache({
+      user: data.user,
+      backend: data.backend,
+      settings: data.settings,
+      announcements: Array.isArray(data.announcements) ? data.announcements : undefined,
+    });
+    return renderShellChrome(pageKey, {
+      user: data.user,
+      backend: data.backend,
+      settings: data.settings,
+      announcements: data.announcements,
+    });
+  }
+
+  async function initShell(pageKey, opts = {}) {
+    bindGlobalModalHandlers();
+    ensureSharedModals();
+
+    const cached = readShellCache();
+    if (cached && cached.user) {
+      renderShellChrome(pageKey, cached);
+      // Silently revalidate in the background unless the page's own API already returns user+settings+announcements
+      if (!opts.deferAuthToPageData) {
+        apiGet("/api/auth/me").then((fresh) => {
+          if (!fresh || fresh.networkError) return;
+          if (!fresh.ok || !fresh.authenticated || !fresh.user) {
+            clearShellCache();
+            window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+            return;
+          }
+          hydrateShellFromResponse(pageKey, fresh);
+        });
+      }
+      return cached.user;
+    }
+
+    const auth = await apiGet("/api/auth/me");
+    if (!auth.ok || !auth.authenticated || !auth.user) {
+      clearShellCache();
+      window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+      return null;
+    }
+
+    hydrateShellFromResponse(pageKey, auth);
+    if (!opts.skipNotifFetch && !Array.isArray(auth.announcements)) {
+      loadNotifications();
+    }
+    return currentUser;
+  }
+
+  async function loadNotifications() {
+    const res = await apiGet("/api/announcements");
+    if (!res.ok) return;
+    const list = res.announcements || [];
+    writeShellCache({ announcements: list.slice(0, 5) });
+    renderNotifications(list);
   }
 
   // ---------- Non-Destructive, In-Place 60fps Chart Engine ----------
@@ -1500,6 +1669,11 @@
     openEReceipt,
     openPassbook,
     initShell,
+    paintShellFromCache,
+    hydrateShellFromResponse,
+    clearShellCache,
+    invalidateNotificationsCache,
+    renderNotifications,
     loadNotifications,
     renderDonutChart,
     renderBarChart,
